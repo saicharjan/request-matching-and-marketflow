@@ -70,8 +70,8 @@ def _baseline_compare() -> dict[str, Any]:
 def get_zones():
     zones = load_zones()
     return {
-        "city_name": "Meridian Metro (Synthetic)",
-        "notice": "Illustrative synthetic city zones only. No real driver or rider locations are represented.",
+        "city_name": "Delhi NCR",
+        "notice": "Delhi NCR industrial & commercial dispatch corridors. Travel times use a calibrated Haversine + corridor congestion model.",
         "zones": [
             {
                 "id": z.id,

@@ -1,23 +1,23 @@
 id,name,product,product_name,specs,moq,capacity,availability,unit_price,unit,city,serviceable,lead_time_days,response_probability,quality,reliability
-S1,Apex Polymers,pp-granules,PP granules,food-grade,100,5000,available,92,kg,Mumbai,Mumbai;Pune,2,0.55,0.92,0.90
-S2,CheapPoly Traders,pp-granules,PP granules,food-grade,100,800,limited,70,kg,Mumbai,Mumbai,7,0.95,0.40,0.35
-S3,Gujarat Resins,pp-granules,PP granules,food-grade,250,8000,available,88,kg,Ahmedabad,Ahmedabad;Mumbai;Surat,5,0.70,0.80,0.85
-S4,Unknown Stock Co,pp-granules,PP granules,food-grade,50,4000,unknown,60,kg,Delhi,Delhi;Mumbai,3,0.80,0.70,0.70
-S5,Tiny Batch Works,pp-granules,PP granules,food-grade,1000,2000,available,95,kg,Mumbai,Mumbai,2,0.60,0.75,0.80
-S6,Boxwell Packaging,corrugated-boxes,Corrugated boxes,5-ply,200,20000,available,18,piece,Pune,Pune;Mumbai,4,0.75,0.84,0.82
-S7,PackRight,corrugated-boxes,Corrugated boxes,5-ply,100,5000,limited,12,piece,Mumbai,Mumbai,6,0.90,0.50,0.45
-S8,SteelHouse,ss304-sheet,SS304 sheet,ss304;2mm,5,400,available,2400,sheet,Delhi,Delhi;Mumbai,6,0.65,0.88,0.86
-S9,Coast Steel,ss304-sheet,SS304 sheet,ss304;2mm,10,100,made_to_order,2100,sheet,Mumbai,Mumbai,21,0.50,0.78,0.80
-S10,North Loom,cotton-fabric,Cotton fabric,plain-weave,50,3000,available,160,kg,Surat,Surat;Mumbai,8,0.72,0.70,0.74
-S11,Deccan Polymers,pp-granules,PP granules,food-grade;virgin,200,12000,available,96,kg,Pune,Pune;Mumbai;Bengaluru,3,0.85,0.94,0.93
-S12,MetroPlast India,pp-granules,PP granules,injection-grade,150,6000,available,84,kg,Delhi,Delhi;Ahmedabad,4,0.78,0.82,0.80
-S13,SouthPack Corrugators,corrugated-boxes,Corrugated boxes,5-ply;moisture-resistant,500,30000,available,20,piece,Bengaluru,Bengaluru;Pune,3,0.88,0.91,0.89
-S14,Western Cartons,corrugated-boxes,Corrugated boxes,3-ply,100,15000,available,11,piece,Ahmedabad,Ahmedabad;Surat;Mumbai,3,0.82,0.79,0.81
-S15,Bharat Alloy Works,ss304-sheet,SS304 sheet,ss304;2mm;brushed,10,600,available,2550,sheet,Pune,Pune;Mumbai;Bengaluru,5,0.80,0.93,0.91
-S16,Indus Metals,ss304-sheet,SS304 sheet,ss304;1.5mm,5,500,limited,2050,sheet,Ahmedabad,Ahmedabad;Mumbai;Delhi,7,0.68,0.76,0.74
-S17,Kaveri Textiles,cotton-fabric,Cotton fabric,plain-weave;organic,100,5000,available,185,kg,Bengaluru,Bengaluru;Mumbai;Pune,4,0.86,0.90,0.88
-S18,Sabarmati Mills,cotton-fabric,Cotton fabric,twill-weave,100,4000,made_to_order,175,kg,Ahmedabad,Ahmedabad;Surat;Delhi,12,0.64,0.83,0.85
-S19,Prime HDPE Solutions,hdpe-granules,HDPE granules,blow-molding,250,10000,available,98,kg,Mumbai,Mumbai;Pune;Ahmedabad,3,0.84,0.89,0.90
-S20,EcoPoly Containers,hdpe-granules,HDPE granules,food-grade;blow-molding,500,15000,available,104,kg,Surat,Surat;Mumbai;Ahmedabad,4,0.77,0.92,0.88
-S21,AluCraft Rolling,aluminum-sheet,Aluminum sheet,6061;2mm,10,800,available,1850,sheet,Pune,Pune;Mumbai;Bengaluru,4,0.82,0.88,0.87
-S22,Capital Metals,aluminum-sheet,Aluminum sheet,6061;2mm,5,300,limited,1690,sheet,Delhi,Delhi;Ahmedabad,6,0.91,0.62,0.58
+S1,Bawana Apex Polymers,pp-granules,PP granules,food-grade,100,5000,available,92,kg,Bawana,Bawana;Delhi;Noida;Gurugram;Okhla,1,0.58,0.92,0.91
+S2,Sadar Poly Traders,pp-granules,PP granules,food-grade,100,800,limited,70,kg,Delhi,Delhi;Bawana;Noida;Okhla,5,0.95,0.40,0.35
+S3,Faridabad Resin Works,pp-granules,PP granules,food-grade,250,8000,available,88,kg,Faridabad,Faridabad;Okhla;Noida;Delhi;Gurugram,2,0.72,0.82,0.86
+S4,Unverified Stockists NCR,pp-granules,PP granules,food-grade,50,4000,unknown,60,kg,Ghaziabad,Ghaziabad;Noida;Delhi,3,0.80,0.70,0.70
+S5,Rohini Batch Polymers,pp-granules,PP granules,food-grade,1000,2500,available,95,kg,Bawana,Bawana;Delhi;Mayapuri,1,0.62,0.76,0.81
+S6,Noida Boxwell Corrugators,corrugated-boxes,Corrugated boxes,5-ply,200,20000,available,18,piece,Noida,Noida;Delhi;Okhla;Ghaziabad;Gurugram,2,0.78,0.86,0.84
+S7,Okhla QuickPack Traders,corrugated-boxes,Corrugated boxes,5-ply,100,5000,limited,12,piece,Okhla,Okhla;Delhi;Faridabad,4,0.91,0.50,0.45
+S8,Mayapuri SteelHouse,ss304-sheet,SS304 sheet,ss304;2mm,5,400,available,2400,sheet,Mayapuri,Mayapuri;Delhi;Gurugram;Okhla;Noida,2,0.68,0.89,0.87
+S9,Naraina Metal Rolling,ss304-sheet,SS304 sheet,ss304;2mm,10,100,made_to_order,2100,sheet,Mayapuri,Mayapuri;Delhi;Bawana,10,0.52,0.78,0.80
+S10,Ghaziabad Loom & Weave,cotton-fabric,Cotton fabric,plain-weave,50,3000,available,160,kg,Ghaziabad,Ghaziabad;Noida;Delhi;Okhla,3,0.74,0.72,0.76
+S11,Manesar Precision Polymers,pp-granules,PP granules,food-grade;virgin,200,12000,available,96,kg,Gurugram,Gurugram;Delhi;Okhla;Faridabad;Noida,2,0.86,0.94,0.93
+S12,Narela Moulding Resins,pp-granules,PP granules,injection-grade,150,6000,available,84,kg,Bawana,Bawana;Delhi;Ghaziabad;Noida,2,0.79,0.82,0.81
+S13,Sec-63 SmartPack Industries,corrugated-boxes,Corrugated boxes,5-ply;moisture-resistant,500,30000,available,20,piece,Noida,Noida;Gurugram;Okhla;Delhi;Ghaziabad,2,0.88,0.91,0.90
+S14,Faridabad Carton Mills,corrugated-boxes,Corrugated boxes,3-ply,100,15000,available,11,piece,Faridabad,Faridabad;Okhla;Gurugram;Delhi,2,0.83,0.80,0.82
+S15,Manesar Bharat Alloys,ss304-sheet,SS304 sheet,ss304;2mm;brushed,10,600,available,2550,sheet,Gurugram,Gurugram;Mayapuri;Delhi;Okhla;Noida,3,0.81,0.93,0.91
+S16,Wazirpur Indus Stainless,ss304-sheet,SS304 sheet,ss304;1.5mm,5,500,limited,2050,sheet,Delhi,Delhi;Mayapuri;Bawana;Noida,4,0.68,0.76,0.74
+S17,Okhla Kaveri Textiles,cotton-fabric,Cotton fabric,plain-weave;organic,100,5000,available,185,kg,Okhla,Okhla;Delhi;Noida;Gurugram;Faridabad,2,0.86,0.90,0.89
+S18,Panipat-NCR Weavers Depot,cotton-fabric,Cotton fabric,twill-weave,100,4000,made_to_order,175,kg,Bawana,Bawana;Delhi;Ghaziabad,6,0.64,0.83,0.85
+S19,Bawana Prime HDPE,hdpe-granules,HDPE granules,blow-molding,250,10000,available,98,kg,Bawana,Bawana;Delhi;Noida;Mayapuri;Ghaziabad,2,0.84,0.89,0.90
+S20,Surajpur EcoPoly Resins,hdpe-granules,HDPE granules,food-grade;blow-molding,500,15000,available,104,kg,Noida,Noida;Okhla;Faridabad;Delhi,2,0.78,0.92,0.88
+S21,Udyog Vihar AluCraft,aluminum-sheet,Aluminum sheet,6061;2mm,10,800,available,1850,sheet,Gurugram,Gurugram;Mayapuri;Delhi;Noida;Okhla,2,0.83,0.89,0.88
+S22,Mayapuri Capital Metals,aluminum-sheet,Aluminum sheet,6061;2mm,5,300,limited,1690,sheet,Mayapuri,Mayapuri;Delhi;Bawana,4,0.91,0.62,0.58

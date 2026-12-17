@@ -81,12 +81,21 @@ PRODUCTS: list[tuple[str, str, list[str]]] = [
 ]
 
 CITIES: list[tuple[str, list[str]]] = [
+    ("Delhi", ["connaught place", "karol bagh", "new delhi", "delhi ncr", "delhi", "दिल्ली"]),
+    ("Noida", ["greater noida", "noida", "नोएडा"]),
+    ("Gurugram", ["gurugram", "gurgaon", "manesar", "udyog vihar", "गुरुग्राम", "गुड़गांव"]),
+    ("Okhla", ["okhla phase", "okhla", "ओखला"]),
+    ("Faridabad", ["faridabad", "फरीदाबाद"]),
+    ("Ghaziabad", ["ghaziabad", "गाजियाबाद"]),
+    ("Mayapuri", ["mayapuri", "naraina", "मायापुरी"]),
+    ("Bawana", ["bawana", "rohini", "narela", "बवाना"]),
+    # Out-of-region cities recognized for accurate regional no-match diagnostics
     ("Mumbai", ["mumbai", "bombay", "मुंबई"]),
-    ("Delhi", ["new delhi", "delhi", "दिल्ली"]),
-    ("Ahmedabad", ["ahmedabad", "अहमदाबाद"]),
     ("Pune", ["pune", "poona", "पुणे"]),
+    ("Ahmedabad", ["ahmedabad", "अहमदाबाद"]),
     ("Bengaluru", ["bengaluru", "bangalore", "बेंगलुरु"]),
     ("Surat", ["surat", "सूरत"]),
+    ("Jaipur", ["jaipur", "जयपुर"]),
 ]
 
 SPECS: list[tuple[str, list[str]]] = [

@@ -6,17 +6,17 @@ QUESTIONS = {
     "en": {
         "product": "Which product do you need (e.g., PP granules, corrugated boxes, SS304 sheet, cotton fabric)?",
         "quantity": "What quantity do you need, and in which unit (e.g., 500 kg, 1000 pieces, 20 sheets)?",
-        "city": "Which delivery city should the supplier serve (e.g., Mumbai, Pune, Delhi, Ahmedabad, Bengaluru, Surat)?",
+        "city": "Which Delhi NCR hub needs delivery (e.g., Noida, Okhla, Gurugram, Faridabad, Mayapuri, Bawana, Delhi)?",
     },
     "hi": {
         "product": "कौन सा product चाहिए (जैसे PP granules, corrugated boxes, SS304 sheet)?",
         "quantity": "कितनी quantity चाहिए, और unit क्या है (जैसे 500 किलो, 200 पीस)?",
-        "city": "किस शहर में supply चाहिए (जैसे मुंबई, पुणे, दिल्ली, अहमदाबाद, बेंगलुरु, सूरत)?",
+        "city": "दिल्ली NCR के किस इलाके में सप्लाई चाहिए (जैसे नोएडा, ओखला, गुरुग्राम, फरीदाबाद, मायापुरी, बवाना)?",
     },
     "hinglish": {
         "product": "Kaunsa product chahiye (e.g., PP granules, corrugated boxes, SS304 sheet)?",
         "quantity": "Kitni quantity aur kaunsi unit chahiye (e.g., 500 kg, 1000 pieces)?",
-        "city": "Kis city mein delivery chahiye (Mumbai, Pune, Delhi, Ahmedabad, Bengaluru, Surat)?",
+        "city": "Delhi NCR ke kis hub mein delivery chahiye (Noida, Okhla, Gurugram, Faridabad, Mayapuri, Bawana)?",
     },
 }
 

@@ -39,63 +39,61 @@ export default function BackendTestPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="border-b border-[#DFDCD2] pb-4">
-        <div className="font-mono text-[11px] uppercase tracking-wider text-[#5C6068]">
-          Infrastructure Diagnostic
-        </div>
-        <h1 className="mt-1 font-serif text-3xl tracking-tight text-[#121316]">
-          FastAPI Backend Connection Check
+    <div className="mx-auto max-w-2xl space-y-6 mf-fade-up">
+      <div className="border-b border-[#E3E8EF] pb-4">
+        <h1 className="font-serif text-3xl tracking-tight text-[#0B1120]">
+          API Service Status
         </h1>
-        <p className="mt-1 text-sm text-[#5C6068]">
-          Verifies that the Next.js App Router frontend can reach the FastAPI `/health` endpoint.
+        <p className="mt-1 text-sm text-[#475569]">
+          Verifies live connectivity between Next.js 16 and the FastAPI `/health` service.
         </p>
       </div>
 
-      <div className="mf-panel p-5 space-y-3 text-sm">
-        <div className="grid grid-cols-3 gap-2 font-mono text-xs">
-          <div className="rounded border border-[#ECEAE2] bg-[#FAF9F5] p-3">
-            <div className="text-[#868B94]">FRONTEND</div>
-            <div className="mt-1 font-semibold text-[#121316]">Next.js 16</div>
+      <div className="mf-panel p-6 space-y-4 text-sm">
+        <div className="grid grid-cols-3 gap-3 font-mono text-xs">
+          <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3">
+            <div className="text-[10px] font-semibold text-[#64748B]">FRONTEND</div>
+            <div className="mt-1 font-bold text-[#0B1120]">Next.js 16.5</div>
           </div>
-          <div className="rounded border border-[#ECEAE2] bg-[#FAF9F5] p-3">
-            <div className="text-[#868B94]">BACKEND</div>
-            <div className="mt-1 font-semibold text-[#121316]">FastAPI</div>
+          <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3">
+            <div className="text-[10px] font-semibold text-[#64748B]">BACKEND</div>
+            <div className="mt-1 font-bold text-[#0B1120]">FastAPI 0.2</div>
           </div>
-          <div className="rounded border border-[#ECEAE2] bg-[#FAF9F5] p-3">
-            <div className="text-[#868B94]">ENDPOINT</div>
-            <div className="mt-1 font-semibold text-[#121316]">GET /health</div>
+          <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3">
+            <div className="text-[10px] font-semibold text-[#64748B]">REGION</div>
+            <div className="mt-1 font-bold text-[#059669]">Delhi NCR</div>
           </div>
         </div>
 
         <button
-          onClick={checkBackend}
+          type="button"
+          onClick={() => void checkBackend()}
           disabled={loading}
-          className="rounded-md bg-[#121316] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#272A30] disabled:opacity-50"
+          className="mf-btn-accent px-4 py-2.5 text-xs font-semibold disabled:opacity-50"
         >
-          {loading ? "Connecting..." : "Run Health Check"}
+          {loading ? "Pinging /health..." : "Verify API Health"}
         </button>
       </div>
 
-      {data && (
-        <div className="mf-panel border-l-4 border-l-[#0D7A5F] p-5 space-y-1.5 text-xs">
-          <h2 className="text-sm font-semibold text-[#0D7A5F]">
-            Backend connection healthy
-          </h2>
-          <p className="font-mono text-[#121316]">
+      {data ? (
+        <div className="mf-panel mf-fade-up border-l-4 border-l-[#059669] p-5 text-xs">
+          <div className="text-sm font-bold text-[#059669]">
+            Service Healthy ✓
+          </div>
+          <p className="mt-1 font-mono text-[#0B1120]">
             status: {data.status} · service: {data.service} · version: {data.version}
           </p>
         </div>
-      )}
+      ) : null}
 
-      {error && (
-        <div className="mf-panel border-l-4 border-l-[#BE123C] p-5 space-y-1.5 text-xs">
-          <h2 className="text-sm font-semibold text-[#BE123C]">
-            Backend connection failed
-          </h2>
-          <p className="font-mono text-[#BE123C]">{error}</p>
+      {error ? (
+        <div className="mf-panel mf-fade-up border-l-4 border-l-[#E11D48] p-5 text-xs">
+          <div className="text-sm font-bold text-[#E11D48]">
+            Connection Error
+          </div>
+          <p className="mt-1 font-mono text-[#E11D48]">{error}</p>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

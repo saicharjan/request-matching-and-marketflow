@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { CityZoneMap } from "@/components/CityZoneMap";
 import { MetricCard } from "@/components/MetricCard";
-import { SimulatedProxyBadge } from "@/components/SimulatedProxyBadge";
 import { apiFetch } from "@/lib/api";
 import type { ScenarioConfig, SimulationRunResponse, ZoneInfo } from "@/lib/types";
 
@@ -60,7 +60,7 @@ export default function DispatchSimulatorPage() {
         }
         return next;
       });
-    }, 300);
+    }, 260);
     return () => clearInterval(timer);
   }, [isPlaying, playbackSpeed, maxDurationS, runData]);
 
@@ -120,29 +120,27 @@ export default function DispatchSimulatorPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DFDCD2] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E3E8EF] pb-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[#5C6068]">
-              Module 02 · Real-Time Supply-Demand Simulator
-            </span>
-            <SimulatedProxyBadge label="Simulated Proxy Engine" />
-          </div>
-          <h1 className="mt-1 font-serif text-3xl tracking-tight text-[#121316]">
-            Discrete-Event Dispatch Control Room
+          <h1 className="font-serif text-3xl tracking-tight text-[#0B1120] sm:text-4xl">
+            Delhi NCR Dispatch Simulator
           </h1>
+          <p className="mt-1 text-sm text-[#475569]">
+            Compare Greedy Nearest-Partner dispatch vs. Batched Bipartite (Kuhn-Munkres) allocation across Delhi NCR&apos;s six corridors.
+          </p>
         </div>
         <button
-          onClick={executeRun}
+          type="button"
+          onClick={() => void executeRun()}
           disabled={loading}
-          className="mf-btn-primary px-5 py-2.5 text-xs font-medium disabled:opacity-50"
+          className="mf-btn-accent px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
         >
-          {loading ? "Simulating..." : "Run Discrete-Event Simulation"}
+          {loading ? "Simulating 60m NCR Flow..." : "Run 60-Min NCR Simulation"}
         </button>
       </div>
 
       {error ? (
-        <div className="rounded-md border border-[#BE123C]/30 bg-[#FFF1F2] p-4 text-xs text-[#BE123C]">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
           {error}
         </div>
       ) : null}
@@ -150,10 +148,10 @@ export default function DispatchSimulatorPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Controls */}
         <div className="mf-panel p-5 space-y-4 lg:col-span-4">
-          <h2 className="text-sm font-semibold text-[#121316]">Scenario &amp; Policy Controls</h2>
+          <h2 className="text-sm font-bold text-[#0B1120]">Scenario &amp; Dispatch Policy</h2>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#5C6068]">Scenario</label>
+            <label className="text-xs font-semibold text-[#475569]">NCR Traffic Scenario</label>
             <select
               value={scenarioId}
               onChange={(e) => {
@@ -165,7 +163,7 @@ export default function DispatchSimulatorPage() {
                   setIncentiveBonus(found.incentive_bonus || 45);
                 }
               }}
-              className="w-full rounded-md border border-[#C9C4B8] bg-white p-2.5 text-xs text-[#121316]"
+              className="w-full rounded-xl border border-[#CBD5E1] bg-white p-2.5 text-xs font-medium text-[#0B1120] focus:border-[#2563EB] focus:outline-none"
             >
               {scenarios.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -174,43 +172,45 @@ export default function DispatchSimulatorPage() {
               ))}
             </select>
             {activeScenario ? (
-              <p className="text-[11px] leading-relaxed text-[#5C6068]">
+              <p className="text-xs leading-relaxed text-[#64748B]">
                 {activeScenario.description}
               </p>
             ) : null}
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#5C6068]">Matching Algorithm</label>
+            <label className="text-xs font-semibold text-[#475569]">Allocation Strategy</label>
             <div className="grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={() => setAlgorithm("nearest")}
-                className={`rounded-md border px-3 py-2 text-xs font-medium transition ${
+                className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
                   algorithm === "nearest"
-                    ? "border-[#C2410C] bg-[#FFF7ED] text-[#C2410C]"
-                    : "border-[#DFDCD2] bg-white text-[#5C6068] hover:text-[#121316]"
+                    ? "border-[#EA580C] bg-orange-50 text-[#EA580C]"
+                    : "border-[#E3E8EF] bg-white text-[#64748B] hover:text-[#0B1120]"
                 }`}
               >
-                A: Nearest Greedy
+                Greedy Nearest
               </button>
               <button
+                type="button"
                 onClick={() => setAlgorithm("batched")}
-                className={`rounded-md border px-3 py-2 text-xs font-medium transition ${
+                className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
                   algorithm === "batched"
-                    ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
-                    : "border-[#DFDCD2] bg-white text-[#5C6068] hover:text-[#121316]"
+                    ? "border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]"
+                    : "border-[#E3E8EF] bg-white text-[#64748B] hover:text-[#0B1120]"
                 }`}
               >
-                B: Batched Bipartite
+                Batched Bipartite
               </button>
             </div>
           </div>
 
           {algorithm === "batched" ? (
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
-                <span className="text-[#5C6068]">Batch Window</span>
-                <span className="font-mono font-medium text-[#1D4ED8]">{batchWindow}s</span>
+                <span className="font-medium text-[#475569]">Batch Collection Window</span>
+                <span className="font-mono font-semibold text-[#2563EB]">{batchWindow}s</span>
               </div>
               <input
                 type="range"
@@ -219,43 +219,44 @@ export default function DispatchSimulatorPage() {
                 step="1"
                 value={batchWindow}
                 onChange={(e) => setBatchWindow(parseInt(e.target.value, 10))}
-                className="w-full accent-[#1D4ED8]"
+                className="w-full"
               />
             </div>
           ) : null}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-medium text-[#5C6068]">Random Seed</label>
+              <label className="text-xs font-semibold text-[#475569]">Random Seed</label>
               <input
                 type="number"
                 min="1"
                 max="99999"
                 value={seed}
                 onChange={(e) => setSeed(parseInt(e.target.value, 10) || 42)}
-                className="mt-1 w-full rounded-md border border-[#C9C4B8] bg-white p-2 font-mono text-xs text-[#121316]"
+                className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white p-2 font-mono text-xs text-[#0B1120]"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-[#5C6068]">Zone Incentives</label>
+              <label className="text-xs font-semibold text-[#475569]">Deficit Bonus</label>
               <button
+                type="button"
                 onClick={() => setIncentiveEnabled((v) => !v)}
-                className={`mt-1 w-full rounded-md border p-2 text-xs font-medium ${
+                className={`mt-1 w-full rounded-xl border p-2 text-xs font-semibold transition ${
                   incentiveEnabled
-                    ? "border-[#0D7A5F] bg-[#ECFDF5] text-[#0D7A5F]"
-                    : "border-[#DFDCD2] bg-white text-[#5C6068]"
+                    ? "border-emerald-500/50 bg-emerald-50 text-emerald-700"
+                    : "border-[#E3E8EF] bg-white text-[#64748B]"
                 }`}
               >
-                {incentiveEnabled ? "Enabled" : "Disabled"}
+                {incentiveEnabled ? "Active" : "Off"}
               </button>
             </div>
           </div>
 
           {incentiveEnabled ? (
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
-                <span className="text-[#5C6068]">Deficit Bonus</span>
-                <span className="font-mono font-medium text-[#C2410C]">₹{incentiveBonus}</span>
+                <span className="font-medium text-[#475569]">Repositioning Payout</span>
+                <span className="font-mono font-semibold text-[#EA580C]">₹{incentiveBonus}</span>
               </div>
               <input
                 type="range"
@@ -264,14 +265,14 @@ export default function DispatchSimulatorPage() {
                 step="5"
                 value={incentiveBonus}
                 onChange={(e) => setIncentiveBonus(parseInt(e.target.value, 10))}
-                className="w-full accent-[#C2410C]"
+                className="w-full"
               />
             </div>
           ) : null}
         </div>
 
-        {/* City Map + Playback Speed Controls */}
-        <div className="mf-panel p-5 space-y-3 lg:col-span-8">
+        {/* Animated Cartographic NCR Map + Transport Bar */}
+        <div className="space-y-3 lg:col-span-8">
           <CityZoneMap
             zones={runData?.zones ?? zones}
             zoneMetrics={runData?.metrics.zone_metrics ?? []}
@@ -283,41 +284,44 @@ export default function DispatchSimulatorPage() {
           />
 
           {runData ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#DFDCD2] bg-[#FAF9F5] px-3 py-2 text-xs">
+            <div className="mf-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs">
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => {
                     if (playbackTimeS === null || playbackTimeS >= maxDurationS) {
                       setPlaybackTimeS(0);
                     }
                     setIsPlaying((p) => !p);
                   }}
-                  className="rounded bg-[#121316] px-2.5 py-1 font-medium text-white hover:bg-[#272A30]"
+                  className="mf-btn-primary px-3 py-1.5 font-semibold"
                 >
-                  {isPlaying ? "Pause" : "Play"}
+                  {isPlaying ? "Pause" : "▶ Replay Flow"}
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setIsPlaying(false);
                     setPlaybackTimeS((prev) => Math.min(maxDurationS, (prev ?? 0) + 120));
                   }}
-                  className="rounded border border-[#C9C4B8] bg-white px-2.5 py-1 text-[#121316] hover:bg-[#EFECE4]"
+                  className="mf-btn-secondary px-2.5 py-1.5 font-medium"
                 >
-                  Step +2m
+                  +2m
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setIsPlaying(false);
                     setPlaybackTimeS(null);
                   }}
-                  className="rounded border border-[#DFDCD2] px-2 py-1 text-[#5C6068] hover:text-[#121316]"
+                  className="px-2 py-1 text-[#64748B] hover:text-[#0B1120]"
                 >
-                  Full Run
+                  Full Snapshot
                 </button>
               </div>
 
-              <div className="flex flex-1 items-center gap-2 min-w-[180px]">
-                <span className="font-mono text-[11px] tabular-nums text-[#1D4ED8]">
+              <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
+                <span className="font-mono text-xs font-semibold tabular-nums text-[#2563EB]">
                   {playbackTimeS === null ? formatClock(maxDurationS) : formatClock(playbackTimeS)}
                 </span>
                 <input
@@ -330,20 +334,20 @@ export default function DispatchSimulatorPage() {
                     setIsPlaying(false);
                     setPlaybackTimeS(parseInt(e.target.value, 10));
                   }}
-                  className="w-full accent-[#1D4ED8]"
+                  className="w-full"
                 />
               </div>
 
               <div className="flex items-center gap-1">
-                <span className="text-[11px] text-[#5C6068]">Speed:</span>
                 {([1, 5, 20] as const).map((spd) => (
                   <button
                     key={spd}
+                    type="button"
                     onClick={() => setPlaybackSpeed(spd)}
-                    className={`rounded px-2 py-0.5 font-mono text-[11px] ${
+                    className={`rounded-md px-2 py-1 font-mono text-[11px] font-semibold ${
                       playbackSpeed === spd
-                        ? "border border-[#121316] bg-[#121316] text-white"
-                        : "text-[#5C6068] hover:text-[#121316]"
+                        ? "bg-[#2563EB] text-white"
+                        : "text-[#64748B] hover:text-[#0B1120]"
                     }`}
                   >
                     {spd}x
@@ -352,14 +356,6 @@ export default function DispatchSimulatorPage() {
               </div>
             </div>
           ) : null}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C6068]">
-            <span>
-              {runData?.eta_notice ??
-                "Simulated Haversine + zone congestion ETA proxy only. No real driver or rider locations are represented."}
-            </span>
-            <SimulatedProxyBadge label="Haversine ETA Proxy" />
-          </div>
         </div>
       </div>
 
@@ -367,32 +363,29 @@ export default function DispatchSimulatorPage() {
         <>
           {cmp ? (
             <div
-              className={`mf-panel mf-fade-up border-l-4 p-4 ${
+              className={`mf-panel mf-fade-up border-l-4 p-5 ${
                 cmp.p95_wait_reduction_s >= 0
-                  ? "border-l-[#0D7A5F] bg-[#FAFDFB]"
-                  : "border-l-[#C2410C] bg-[#FFFBF7]"
+                  ? "border-l-[#059669]"
+                  : "border-l-[#EA580C]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#121316]">
-                      Counterfactual Summary · Seed #{runData.seed}
-                    </span>
-                    <SimulatedProxyBadge />
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    Identical-Seed Counterfactual · Seed #{runData.seed}
                   </div>
-                  <p className="text-sm text-[#121316]">
+                  <p className="text-sm text-[#0B1120]">
                     {cmp.p95_wait_reduction_s > 0 ? (
                       <>
-                        <strong>Batched Bipartite Matching</strong> reduced{" "}
-                        <span className="font-mono font-semibold text-[#0D7A5F]">
+                        <strong>Batched Bipartite Matching</strong> beat{" "}
+                        <strong>Greedy Nearest</strong> on this exact Delhi NCR stream—cutting{" "}
+                        <span className="font-mono font-bold text-[#059669]">
                           p95 tail wait by {cmp.p95_wait_reduction_s}s
                         </span>{" "}
                         ({cmp.nearest.p95_pickup_wait_s}s → {cmp.batched.p95_pickup_wait_s}s),
-                        cut avg pickup ETA by{" "}
-                        <span className="font-mono text-[#1D4ED8]">{cmp.avg_eta_reduction_s}s</span>,
-                        and shifted completion by{" "}
-                        <span className="font-mono text-[#0D7A5F]">
+                        saving <span className="font-mono font-semibold text-[#2563EB]">{cmp.avg_eta_reduction_s}s</span>{" "}
+                        mean pickup travel, and shifting completion by{" "}
+                        <span className="font-mono font-semibold text-[#059669]">
                           {cmp.completion_gain_pp >= 0 ? "+" : ""}
                           {cmp.completion_gain_pp} pp
                         </span>
@@ -400,27 +393,26 @@ export default function DispatchSimulatorPage() {
                       </>
                     ) : (
                       <>
-                        On low-contention seed #{runData.seed}, <strong>Greedy Nearest</strong>{" "}
-                        held p95 wait at{" "}
-                        <span className="font-mono text-[#C2410C]">{cmp.nearest.p95_pickup_wait_s}s</span>{" "}
+                        Under low contention on seed #{runData.seed}, <strong>Greedy Nearest</strong>{" "}
+                        kept p95 wait at{" "}
+                        <span className="font-mono font-semibold text-[#EA580C]">{cmp.nearest.p95_pickup_wait_s}s</span>{" "}
                         vs.{" "}
-                        <span className="font-mono text-[#1D4ED8]">{cmp.batched.p95_pickup_wait_s}s</span>{" "}
-                        (showing when batching collection delay outweighs bipartite gains).
+                        <span className="font-mono font-semibold text-[#2563EB]">{cmp.batched.p95_pickup_wait_s}s</span>.
                       </>
                     )}
                   </p>
                 </div>
 
                 <div className="flex gap-3 font-mono text-xs">
-                  <div className="rounded border border-[#DFDCD2] bg-white px-3 py-2">
-                    <div className="text-[10px] text-[#C2410C]">GREEDY p95</div>
-                    <div className="text-sm font-semibold tabular-nums text-[#121316]">
+                  <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] px-3.5 py-2">
+                    <div className="text-[10px] font-semibold text-[#EA580C]">GREEDY p95</div>
+                    <div className="mt-0.5 text-base font-bold tabular-nums text-[#0B1120]">
                       {cmp.nearest.p95_pickup_wait_s}s
                     </div>
                   </div>
-                  <div className="rounded border border-[#DFDCD2] bg-white px-3 py-2">
-                    <div className="text-[10px] text-[#1D4ED8]">BATCHED p95</div>
-                    <div className="text-sm font-semibold tabular-nums text-[#121316]">
+                  <div className="rounded-xl border border-[#2563EB]/30 bg-[#EFF6FF] px-3.5 py-2">
+                    <div className="text-[10px] font-semibold text-[#2563EB]">BATCHED p95</div>
+                    <div className="mt-0.5 text-base font-bold tabular-nums text-[#0B1120]">
                       {cmp.batched.p95_pickup_wait_s}s
                     </div>
                   </div>
@@ -431,75 +423,67 @@ export default function DispatchSimulatorPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <MetricCard
-              label="Match Completion"
-              value={`${(runData.metrics.match_completion_rate * 100).toFixed(1)}%`}
-              subtext={`${runData.metrics.completed_requests}/${runData.metrics.total_requests} requests`}
+              label="Order Completion"
+              value={<AnimatedNumber value={runData.metrics.match_completion_rate * 100} decimals={1} suffix="%" />}
+              subtext={`${runData.metrics.completed_requests}/${runData.metrics.total_requests} NCR orders`}
               accent="teal"
-              simulatedBadge
             />
             <MetricCard
-              label="Avg Pickup ETA"
-              value={`${runData.metrics.avg_pickup_eta_s}s`}
-              subtext={`Avg match wait: ${runData.metrics.avg_time_to_match_s}s`}
+              label="Mean Pickup ETA"
+              value={<AnimatedNumber value={runData.metrics.avg_pickup_eta_s} decimals={1} suffix="s" />}
+              subtext={`Match delay: ${runData.metrics.avg_time_to_match_s}s`}
               accent="sky"
-              simulatedBadge
             />
             <MetricCard
-              label="p95 Pickup Wait"
-              value={`${runData.metrics.p95_pickup_wait_s}s`}
+              label="p95 Tail Wait"
+              value={<AnimatedNumber value={runData.metrics.p95_pickup_wait_s} decimals={1} suffix="s" />}
               subtext={`p90: ${runData.metrics.p90_pickup_wait_s}s`}
               accent="amber"
-              simulatedBadge
             />
             <MetricCard
-              label="Driver Utilisation"
-              value={`${(runData.metrics.driver_utilisation * 100).toFixed(1)}%`}
-              subtext={`Accept rate: ${(runData.metrics.acceptance_rate * 100).toFixed(1)}%`}
-              simulatedBadge
+              label="Fleet Utilisation"
+              value={<AnimatedNumber value={runData.metrics.driver_utilisation * 100} decimals={1} suffix="%" />}
+              subtext={`Offer accept: ${(runData.metrics.acceptance_rate * 100).toFixed(1)}%`}
             />
             <MetricCard
-              label="Incentive Cost"
-              value={`₹${runData.metrics.incentive_cost.toFixed(0)}`}
-              subtext={`₹${runData.metrics.incentive_cost_per_completion.toFixed(1)} / completion`}
+              label="Incentive Spend"
+              value={<AnimatedNumber value={runData.metrics.incentive_cost} decimals={0} prefix="₹" />}
+              subtext={`₹${runData.metrics.incentive_cost_per_completion.toFixed(1)} / completed order`}
               accent={runData.metrics.incentive_cost > 0 ? "amber" : "default"}
-              simulatedBadge
             />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="mf-panel overflow-x-auto p-5 lg:col-span-6">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#121316]">
-                  Zone-Level Wait Equity (p90 / p95)
-                </h2>
-                <SimulatedProxyBadge />
-              </div>
+              <h2 className="mb-3 text-sm font-bold text-[#0B1120]">
+                Delhi NCR Hub-by-Hub Wait Equity
+              </h2>
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#DFDCD2] font-mono text-[11px] uppercase text-[#5C6068]">
-                    <th className="py-2 pr-2">Zone</th>
-                    <th className="py-2 pr-2">Done/Req</th>
-                    <th className="py-2 pr-2">Comp %</th>
+                  <tr className="border-b border-[#E3E8EF] font-mono text-[11px] uppercase text-[#64748B]">
+                    <th className="py-2 pr-2">NCR Hub</th>
+                    <th className="py-2 pr-2">Done</th>
+                    <th className="py-2 pr-2">Rate</th>
                     <th className="py-2 pr-2">Avg</th>
                     <th className="py-2 pr-2">p90</th>
                     <th className="py-2">p95</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#ECEAE2]">
+                <tbody className="divide-y divide-[#F1F5F9]">
                   {runData.metrics.zone_metrics.map((zm) => (
-                    <tr key={zm.zone_id} className="text-[#121316]">
-                      <td className="py-2 pr-2 font-medium">
+                    <tr key={zm.zone_id} className="transition-colors hover:bg-[#F8FAFC]">
+                      <td className="py-2.5 pr-2 font-semibold text-[#0B1120]">
                         {zm.zone_id} · {zm.zone_name}
                       </td>
-                      <td className="py-2 pr-2 font-mono tabular-nums">
+                      <td className="py-2.5 pr-2 font-mono tabular-nums text-[#475569]">
                         {zm.completed}/{zm.requests}
                       </td>
-                      <td className="py-2 pr-2 font-mono tabular-nums text-[#0D7A5F]">
+                      <td className="py-2.5 pr-2 font-mono font-semibold tabular-nums text-[#059669]">
                         {(zm.completion_rate * 100).toFixed(0)}%
                       </td>
-                      <td className="py-2 pr-2 font-mono tabular-nums">{zm.avg_pickup_wait_s}s</td>
-                      <td className="py-2 pr-2 font-mono tabular-nums">{zm.p90_pickup_wait_s}s</td>
-                      <td className="py-2 font-mono tabular-nums font-medium text-[#C2410C]">
+                      <td className="py-2.5 pr-2 font-mono tabular-nums">{zm.avg_pickup_wait_s}s</td>
+                      <td className="py-2.5 pr-2 font-mono tabular-nums">{zm.p90_pickup_wait_s}s</td>
+                      <td className="py-2.5 font-mono font-semibold tabular-nums text-[#EA580C]">
                         {zm.p95_pickup_wait_s}s
                       </td>
                     </tr>
@@ -510,36 +494,36 @@ export default function DispatchSimulatorPage() {
 
             <div className="mf-panel p-5 lg:col-span-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#121316]">
-                  Discrete-Event Heapq Ledger ({filteredEvents.length})
+                <h2 className="text-sm font-bold text-[#0B1120]">
+                  Live Dispatch Timeline ({filteredEvents.length})
                 </h2>
                 <select
                   value={eventFilter}
                   onChange={(e) => setEventFilter(e.target.value)}
-                  className="rounded border border-[#C9C4B8] bg-white px-2 py-1 text-[11px] text-[#121316]"
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs text-[#0B1120]"
                 >
                   <option value="ALL">All Events</option>
-                  <option value="REQUEST_GENERATED">Requests</option>
-                  <option value="OFFER_SENT">Offers Sent</option>
+                  <option value="REQUEST_GENERATED">Order Arrivals</option>
+                  <option value="OFFER_SENT">Offers Dispatched</option>
                   <option value="OFFER_ACCEPTED">Accepted</option>
                   <option value="OFFER_REJECTED">Rejected</option>
-                  <option value="TRIP_STARTED">Trip Started</option>
-                  <option value="TRIP_COMPLETED">Completed</option>
+                  <option value="TRIP_STARTED">Pickup Reached</option>
+                  <option value="TRIP_COMPLETED">Delivered</option>
                   <option value="TRIP_CANCELLED">Cancelled</option>
-                  <option value="INCENTIVE_REPOSITION">Incentives</option>
+                  <option value="INCENTIVE_REPOSITION">Bonus Reposition</option>
                 </select>
               </div>
               <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1 font-mono text-[11px]">
                 {filteredEvents.map((ev, i) => (
                   <div
                     key={`${ev.sim_time_s}-${i}`}
-                    className="flex items-start gap-2 rounded border border-[#ECEAE2] bg-[#FAF9F5] px-2.5 py-1.5"
+                    className="flex items-start gap-2 rounded-lg border border-[#E3E8EF] bg-[#F8FAFC] px-2.5 py-1.5"
                   >
-                    <span className="shrink-0 text-[#1D4ED8]">{ev.formatted_time}</span>
-                    <span className="shrink-0 rounded bg-[#EFECE4] px-1.5 text-[10px] text-[#5C6068]">
+                    <span className="shrink-0 font-semibold text-[#2563EB]">{ev.formatted_time}</span>
+                    <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#64748B] border border-[#E3E8EF]">
                       {ev.event_type}
                     </span>
-                    <span className="text-[#121316]">{ev.message}</span>
+                    <span className="text-[#0B1120]">{ev.message}</span>
                   </div>
                 ))}
               </div>

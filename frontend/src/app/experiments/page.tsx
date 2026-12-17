@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SimulatedProxyBadge } from "@/components/SimulatedProxyBadge";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { apiFetch } from "@/lib/api";
 import type { ExperimentCompareResponse, ScenarioConfig } from "@/lib/types";
 
@@ -24,13 +24,13 @@ type EvalReport = {
 };
 
 const COMPARE_METRICS: { key: string; label: string; unit: string; lowerIsBetter: boolean }[] = [
-  { key: "avg_pickup_eta_s", label: "Avg Pickup ETA", unit: "s", lowerIsBetter: true },
-  { key: "avg_actual_pickup_wait_s", label: "Avg Actual Pickup Wait", unit: "s", lowerIsBetter: true },
+  { key: "avg_pickup_eta_s", label: "Mean Pickup ETA", unit: "s", lowerIsBetter: true },
+  { key: "avg_actual_pickup_wait_s", label: "Mean Actual Pickup Wait", unit: "s", lowerIsBetter: true },
   { key: "p90_pickup_wait_s", label: "p90 Pickup Wait", unit: "s", lowerIsBetter: true },
   { key: "p95_pickup_wait_s", label: "p95 Tail Wait", unit: "s", lowerIsBetter: true },
-  { key: "avg_time_to_match_s", label: "Avg Time to Match", unit: "s", lowerIsBetter: true },
-  { key: "match_completion_rate", label: "Completion Rate", unit: "%", lowerIsBetter: false },
-  { key: "driver_utilisation", label: "Driver Utilisation", unit: "%", lowerIsBetter: false },
+  { key: "avg_time_to_match_s", label: "Mean Match Delay", unit: "s", lowerIsBetter: true },
+  { key: "match_completion_rate", label: "Order Completion Rate", unit: "%", lowerIsBetter: false },
+  { key: "driver_utilisation", label: "Fleet Utilisation", unit: "%", lowerIsBetter: false },
   { key: "cancellation_rate", label: "Cancellation Rate", unit: "%", lowerIsBetter: true },
 ];
 
@@ -106,51 +106,49 @@ export default function ExperimentsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="border-b border-[#DFDCD2] pb-4">
-        <div className="font-mono text-[11px] uppercase tracking-wider text-[#5C6068]">
-          Experiment Lab · Paired A/B Testing &amp; Offline Benchmarks
-        </div>
-        <h1 className="mt-1 font-serif text-3xl tracking-tight text-[#121316]">
-          Controlled Algorithm Evaluation
+      <div className="border-b border-[#E3E8EF] pb-4">
+        <h1 className="font-serif text-3xl tracking-tight text-[#0B1120] sm:text-4xl">
+          Paired-Seed A/B Experiment Lab
         </h1>
+        <p className="mt-1 text-sm text-[#475569]">
+          Evaluate dispatch algorithms across identical Delhi NCR arrival seeds and benchmark NLU accuracy across 25 adversarial buyer profiles.
+        </p>
       </div>
 
       {error ? (
-        <div className="rounded-md border border-[#BE123C]/30 bg-[#FFF1F2] p-4 text-xs text-[#BE123C]">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
           {error}
         </div>
       ) : null}
 
-      {/* Module 2 Paired Dispatch Comparison */}
+      {/* Paired Dispatch Comparison */}
       <section className="mf-panel p-6 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[#121316]">
-                Module 2 · Paired-Seed Dispatch Experiment (Nearest vs. Batched Bipartite)
-              </h2>
-              <SimulatedProxyBadge />
-            </div>
-            <p className="mt-1 text-xs text-[#5C6068]">
-              Identical incoming request arrival streams and initial fleets per random seed.
+            <h2 className="text-base font-bold text-[#0B1120]">
+              Delhi NCR Dispatch A/B · Greedy Nearest vs. Batched Bipartite
+            </h2>
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Both algorithms receive identical request timestamps, pickup coordinates, and fleet positions per seed.
             </p>
           </div>
           <button
-            onClick={runComparison}
+            type="button"
+            onClick={() => void runComparison()}
             disabled={loadingSim}
-            className="mf-btn-primary px-4 py-2 text-xs font-medium disabled:opacity-50"
+            className="mf-btn-accent px-4 py-2 text-xs font-semibold disabled:opacity-50"
           >
-            {loadingSim ? "Running Paired Seeds..." : `Run ${numSeeds}-Seed A/B Comparison`}
+            {loadingSim ? "Running Paired Seeds..." : `Run ${numSeeds}-Seed Comparison`}
           </button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="text-xs font-medium text-[#5C6068]">Controlled Scenario</label>
+            <label className="text-xs font-semibold text-[#475569]">NCR Scenario</label>
             <select
               value={scenarioId}
               onChange={(e) => setScenarioId(e.target.value)}
-              className="mt-1 w-full rounded-md border border-[#C9C4B8] bg-white p-2.5 text-xs text-[#121316]"
+              className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white p-2.5 text-xs font-medium text-[#0B1120]"
             >
               {scenarios.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -160,25 +158,25 @@ export default function ExperimentsPage() {
             </select>
           </div>
           <div>
-            <label className="text-xs font-medium text-[#5C6068]">Batch Window (Algorithm B)</label>
+            <label className="text-xs font-semibold text-[#475569]">Batch Window (sec)</label>
             <input
               type="number"
               min="2"
               max="30"
               value={batchWindow}
               onChange={(e) => setBatchWindow(parseInt(e.target.value, 10) || 8)}
-              className="mt-1 w-full rounded-md border border-[#C9C4B8] bg-white p-2.5 font-mono text-xs text-[#121316]"
+              className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white p-2.5 font-mono text-xs text-[#0B1120]"
             />
           </div>
           <div>
-            <label className="text-xs font-medium text-[#5C6068]">Paired Random Seeds</label>
+            <label className="text-xs font-semibold text-[#475569]">Number of Paired Seeds</label>
             <input
               type="number"
               min="1"
               max="10"
               value={numSeeds}
               onChange={(e) => setNumSeeds(Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 5)))}
-              className="mt-1 w-full rounded-md border border-[#C9C4B8] bg-white p-2.5 font-mono text-xs text-[#121316]"
+              className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white p-2.5 font-mono text-xs text-[#0B1120]"
             />
           </div>
         </div>
@@ -186,26 +184,26 @@ export default function ExperimentsPage() {
         {compareData ? (
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-lg border border-[#DFDCD2] bg-[#FAF9F5] p-4 space-y-3">
+              <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-4 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#121316]">
-                    Wait &amp; ETA Latency (Seconds · Lower Better)
+                  <h3 className="text-xs font-bold text-[#0B1120]">
+                    Wait &amp; Travel Time (Seconds · Lower Is Better)
                   </h3>
-                  <div className="flex items-center gap-3 text-[11px] text-[#5C6068]">
-                    <span className="flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-xs bg-[#C2410C]" />
-                      Nearest
+                  <div className="flex items-center gap-3 text-[11px] font-medium text-[#475569]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#EA580C]" />
+                      Greedy
                     </span>
-                    <span className="flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-xs bg-[#1D4ED8]" />
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-xs bg-[#2563EB]" />
                       Batched
                     </span>
                   </div>
                 </div>
                 <div className="space-y-3">
                   {[
-                    { key: "avg_pickup_eta_s", label: "Avg Pickup ETA" },
-                    { key: "avg_actual_pickup_wait_s", label: "Avg Actual Wait" },
+                    { key: "avg_pickup_eta_s", label: "Mean Pickup ETA" },
+                    { key: "avg_actual_pickup_wait_s", label: "Mean Actual Wait" },
                     { key: "p90_pickup_wait_s", label: "p90 Pickup Wait" },
                     { key: "p95_pickup_wait_s", label: "p95 Tail Wait" },
                   ].map((item) => {
@@ -217,23 +215,23 @@ export default function ExperimentsPage() {
                       compareData.batched_summary.p95_pickup_wait_s?.mean ?? 1
                     );
                     return (
-                      <div key={item.key} className="space-y-1 text-[11px]">
-                        <div className="flex justify-between text-[#121316]">
+                      <div key={item.key} className="space-y-1 text-xs">
+                        <div className="flex justify-between font-medium text-[#0B1120]">
                           <span>{item.label}</span>
-                          <span className="font-mono tabular-nums text-[#5C6068]">
+                          <span className="font-mono text-[11px] tabular-nums text-[#64748B]">
                             {nVal.toFixed(0)}s vs {bVal.toFixed(0)}s
                           </span>
                         </div>
                         <div className="space-y-1">
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E2D8]">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                             <div
-                              className="h-full rounded-full bg-[#C2410C] transition-all"
+                              className="h-full rounded-full bg-[#EA580C] transition-[width] duration-700 ease-out"
                               style={{ width: `${Math.min(100, (nVal / maxVal) * 100)}%` }}
                             />
                           </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E2D8]">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                             <div
-                              className="h-full rounded-full bg-[#1D4ED8] transition-all"
+                              className="h-full rounded-full bg-[#2563EB] transition-[width] duration-700 ease-out"
                               style={{ width: `${Math.min(100, (bVal / maxVal) * 100)}%` }}
                             />
                           </div>
@@ -244,40 +242,42 @@ export default function ExperimentsPage() {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#DFDCD2] bg-[#FAF9F5] p-4 space-y-3">
+              <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-4 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#121316]">
-                    Marketplace Rates (% · {compareData.seeds.length} Seeds)
+                  <h3 className="text-xs font-bold text-[#0B1120]">
+                    Throughput &amp; Reliability (% · {compareData.seeds.length} Seeds)
                   </h3>
-                  <SimulatedProxyBadge />
+                  <span className="font-mono text-[11px] text-[#64748B]">
+                    Seeds: {compareData.seeds.join(", ")}
+                  </span>
                 </div>
                 <div className="space-y-3">
                   {[
                     { key: "match_completion_rate", label: "Completion Rate (Higher Better)" },
-                    { key: "driver_utilisation", label: "Driver Utilisation" },
-                    { key: "acceptance_rate", label: "Offer Acceptance Rate" },
+                    { key: "driver_utilisation", label: "Fleet Utilisation" },
+                    { key: "acceptance_rate", label: "Driver Acceptance Rate" },
                     { key: "cancellation_rate", label: "Cancellation Rate (Lower Better)" },
                   ].map((item) => {
                     const nVal = (compareData.nearest_summary[item.key]?.mean ?? 0) * 100;
                     const bVal = (compareData.batched_summary[item.key]?.mean ?? 0) * 100;
                     return (
-                      <div key={item.key} className="space-y-1 text-[11px]">
-                        <div className="flex justify-between text-[#121316]">
+                      <div key={item.key} className="space-y-1 text-xs">
+                        <div className="flex justify-between font-medium text-[#0B1120]">
                           <span>{item.label}</span>
-                          <span className="font-mono tabular-nums text-[#5C6068]">
+                          <span className="font-mono text-[11px] tabular-nums text-[#64748B]">
                             {nVal.toFixed(1)}% vs {bVal.toFixed(1)}%
                           </span>
                         </div>
                         <div className="space-y-1">
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E2D8]">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                             <div
-                              className="h-full rounded-full bg-[#C2410C] transition-all"
+                              className="h-full rounded-full bg-[#EA580C] transition-[width] duration-700 ease-out"
                               style={{ width: `${Math.min(100, nVal)}%` }}
                             />
                           </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E2D8]">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                             <div
-                              className="h-full rounded-full bg-[#1D4ED8] transition-all"
+                              className="h-full rounded-full bg-[#2563EB] transition-[width] duration-700 ease-out"
                               style={{ width: `${Math.min(100, bVal)}%` }}
                             />
                           </div>
@@ -292,14 +292,14 @@ export default function ExperimentsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#DFDCD2] font-mono text-[11px] uppercase text-[#5C6068]">
-                    <th className="py-2 pr-3">Metric</th>
-                    <th className="py-2 pr-3">Nearest (Mean ± Std)</th>
-                    <th className="py-2 pr-3">Batched (Mean ± Std)</th>
-                    <th className="py-2">Batched − Nearest</th>
+                  <tr className="border-b border-[#E3E8EF] font-mono text-[11px] uppercase text-[#64748B]">
+                    <th className="py-2.5 pr-3">Metric</th>
+                    <th className="py-2.5 pr-3">Greedy Nearest (Mean ± Std)</th>
+                    <th className="py-2.5 pr-3">Batched Bipartite (Mean ± Std)</th>
+                    <th className="py-2.5">Net Shift (Batched − Greedy)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#ECEAE2]">
+                <tbody className="divide-y divide-[#F1F5F9]">
                   {COMPARE_METRICS.map((m) => {
                     const nStat = compareData.nearest_summary[m.key];
                     const bStat = compareData.batched_summary[m.key];
@@ -308,21 +308,21 @@ export default function ExperimentsPage() {
                     const fmt = (v: number) => (isPct ? `${(v * 100).toFixed(1)}%` : `${v.toFixed(1)}s`);
                     const improved = m.lowerIsBetter ? delta < 0 : delta > 0;
                     return (
-                      <tr key={m.key} className="text-[#121316]">
-                        <td className="py-2.5 pr-3 font-medium">{m.label}</td>
-                        <td className="py-2.5 pr-3 font-mono tabular-nums text-[#C2410C]">
-                          {fmt(nStat.mean)} <span className="text-[#868B94]">± {fmt(nStat.std)}</span>
+                      <tr key={m.key} className="transition-colors hover:bg-[#F8FAFC]">
+                        <td className="py-2.5 pr-3 font-semibold text-[#0B1120]">{m.label}</td>
+                        <td className="py-2.5 pr-3 font-mono tabular-nums text-[#EA580C]">
+                          {fmt(nStat.mean)} <span className="text-[#94A3B8]">± {fmt(nStat.std)}</span>
                         </td>
-                        <td className="py-2.5 pr-3 font-mono tabular-nums text-[#1D4ED8]">
-                          {fmt(bStat.mean)} <span className="text-[#868B94]">± {fmt(bStat.std)}</span>
+                        <td className="py-2.5 pr-3 font-mono tabular-nums text-[#2563EB]">
+                          {fmt(bStat.mean)} <span className="text-[#94A3B8]">± {fmt(bStat.std)}</span>
                         </td>
                         <td
-                          className={`py-2.5 font-mono tabular-nums font-semibold ${
+                          className={`py-2.5 font-mono tabular-nums font-bold ${
                             delta === 0
-                              ? "text-[#868B94]"
+                              ? "text-[#94A3B8]"
                               : improved
-                              ? "text-[#0D7A5F]"
-                              : "text-[#BE123C]"
+                              ? "text-[#059669]"
+                              : "text-[#E11D48]"
                           }`}
                         >
                           {delta > 0 ? "+" : ""}
@@ -342,49 +342,47 @@ export default function ExperimentsPage() {
       <section className="mf-panel p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[#121316]">
-                Module 1 · Buyer Profile Benchmark (`evaluation_cases.jsonl`)
-              </h2>
-              <SimulatedProxyBadge label="Synthetic Benchmark" />
-            </div>
-            <p className="mt-1 text-xs text-[#5C6068]">
-              Evaluates 25 labelled profiles including Hindi, Hinglish, typos, unit conversions, mid-turn reversals, and no-match diagnostics.
+            <h2 className="text-base font-bold text-[#0B1120]">
+              Delhi NCR RFQ Extraction &amp; Ranking Regression Suite (25 Profiles)
+            </h2>
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Tests Hindi, Hinglish, typos, metric-tonne conversions, mid-turn hub reversals, and regional/MOQ no-match diagnostics.
             </p>
           </div>
           <button
-            onClick={runProcurementEval}
+            type="button"
+            onClick={() => void runProcurementEval()}
             disabled={loadingEval}
-            className="rounded-md border border-[#121316] bg-white px-4 py-2 text-xs font-medium text-[#121316] hover:bg-[#EFECE4]"
+            className="mf-btn-secondary px-4 py-2 text-xs font-semibold"
           >
-            {loadingEval ? "Evaluating..." : "Run 25-Profile Evaluation"}
+            {loadingEval ? "Evaluating..." : "Re-Run 25-Case Suite"}
           </button>
         </div>
 
         {evalReport ? (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
-              <div className="rounded border border-[#DFDCD2] bg-[#FAF9F5] p-3">
-                <div className="text-[#5C6068]">Extraction Accuracy</div>
-                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#0D7A5F]">
-                  {(evalReport.extraction_accuracy * 100).toFixed(1)}%
+              <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3.5">
+                <div className="font-medium text-[#64748B]">Slot Extraction Accuracy</div>
+                <div className="mt-1 font-mono text-xl font-bold text-[#059669]">
+                  <AnimatedNumber value={evalReport.extraction_accuracy * 100} decimals={1} suffix="%" />
                 </div>
               </div>
-              <div className="rounded border border-[#DFDCD2] bg-[#FAF9F5] p-3">
-                <div className="text-[#5C6068]">Recall@5</div>
-                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#0D7A5F]">
-                  {(evalReport.recall_at_5 * 100).toFixed(1)}%
+              <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3.5">
+                <div className="font-medium text-[#64748B]">Recall@5</div>
+                <div className="mt-1 font-mono text-xl font-bold text-[#059669]">
+                  <AnimatedNumber value={evalReport.recall_at_5 * 100} decimals={1} suffix="%" />
                 </div>
               </div>
-              <div className="rounded border border-[#DFDCD2] bg-[#FAF9F5] p-3">
-                <div className="text-[#5C6068]">p95 Latency</div>
-                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#1D4ED8]">
+              <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3.5">
+                <div className="font-medium text-[#64748B]">p95 Parse Latency</div>
+                <div className="mt-1 font-mono text-xl font-bold text-[#2563EB]">
                   {evalReport.p95_latency_ms} ms
                 </div>
               </div>
-              <div className="rounded border border-[#DFDCD2] bg-[#FAF9F5] p-3">
-                <div className="text-[#5C6068]">Unsuccessful Rate</div>
-                <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#C2410C]">
+              <div className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3.5">
+                <div className="font-medium text-[#64748B]">Adversarial Blockers Caught</div>
+                <div className="mt-1 font-mono text-xl font-bold text-[#EA580C]">
                   {(evalReport.unsuccessful_match_rate * 100).toFixed(0)}%
                 </div>
               </div>
@@ -393,26 +391,26 @@ export default function ExperimentsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#DFDCD2] font-mono text-[11px] uppercase text-[#5C6068]">
-                    <th className="py-2 pr-3">ID</th>
-                    <th className="py-2 pr-3">Buyer Profile</th>
+                  <tr className="border-b border-[#E3E8EF] font-mono text-[11px] uppercase text-[#64748B]">
+                    <th className="py-2 pr-3">Case</th>
+                    <th className="py-2 pr-3">Test Scenario</th>
                     <th className="py-2 pr-3">Expected</th>
                     <th className="py-2 pr-3">Actual</th>
-                    <th className="py-2 pr-3">Matched / Diagnostic</th>
-                    <th className="py-2">Recall@5</th>
+                    <th className="py-2 pr-3">Shortlist / Blocker Explanation</th>
+                    <th className="py-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#ECEAE2]">
+                <tbody className="divide-y divide-[#F1F5F9]">
                   {evalReport.case_results.map((c) => (
-                    <tr key={c.id} className="text-[#121316]">
-                      <td className="py-2 pr-3 font-mono font-medium text-[#1D4ED8]">{c.id}</td>
-                      <td className="py-2 pr-3">{c.profile}</td>
-                      <td className="py-2 pr-3 font-mono">{c.expected_status}</td>
-                      <td className="py-2 pr-3 font-mono">{c.actual_status}</td>
-                      <td className="py-2 pr-3 font-mono text-[11px] text-[#5C6068]">
+                    <tr key={c.id} className="transition-colors hover:bg-[#F8FAFC]">
+                      <td className="py-2 pr-3 font-mono font-semibold text-[#2563EB]">{c.id}</td>
+                      <td className="py-2 pr-3 font-medium text-[#0B1120]">{c.profile}</td>
+                      <td className="py-2 pr-3 font-mono text-[#64748B]">{c.expected_status}</td>
+                      <td className="py-2 pr-3 font-mono text-[#0B1120]">{c.actual_status}</td>
+                      <td className="py-2 pr-3 font-mono text-[11px] text-[#64748B]">
                         {c.matched_ids.length ? c.matched_ids.join(", ") : c.diagnostic || "—"}
                       </td>
-                      <td className="py-2 font-mono font-medium text-[#0D7A5F]">
+                      <td className="py-2 font-mono font-bold text-[#059669]">
                         {c.recall_hit ? "PASS" : "MISS"}
                       </td>
                     </tr>

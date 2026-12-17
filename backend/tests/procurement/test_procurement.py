@@ -30,7 +30,7 @@ def test_all_buyer_evaluation_profiles():
     assert "Unit mismatch" in by_id["E11"]["diagnostic"]
     assert "minimum MOQ" in by_id["E16"]["diagnostic"]
     assert "exceeds max available" in by_id["E20"]["diagnostic"]
-    assert "services Surat" in by_id["E18"]["diagnostic"]
+    assert "Delhi NCR" in by_id["E18"]["diagnostic"]
 
 
 def test_multiturn_clarification_and_mind_change():
@@ -38,34 +38,33 @@ def test_multiturn_clarification_and_mind_change():
     assert r1.status_code == 200
     d1 = r1.json()
     assert d1["status"] == "clarify"
-    assert "city" in d1["question"].lower()
+    assert "delhi ncr" in d1["question"].lower()
 
     # Buyer changes mind during clarification
     r2 = client.post(
         "/api/v1/procurement/match",
-        json={"text": "Actually make it Ahmedabad and corrugated boxes 500 pieces", "session_id": "s-test"},
+        json={"text": "Actually make it Faridabad and corrugated boxes 500 pieces", "session_id": "s-test"},
     )
     assert r2.status_code == 200
     d2 = r2.json()
     assert d2["status"] == "matches"
     assert d2["extracted"]["product"] == "corrugated-boxes"
-    assert d2["extracted"]["city"] == "Ahmedabad"
+    assert d2["extracted"]["city"] == "Faridabad"
     assert d2["matches"][0]["id"] == "S14"
 
 
 def test_weights_shift_ranking_and_feedback():
-    # Reliability-heavy vs price-heavy on pp-granules food-grade Mumbai
     reliable_res = client.post(
         "/api/v1/procurement/match",
         json={
-            "text": "Need 500 kg food-grade PP granules in Mumbai",
+            "text": "Need 500 kg food-grade PP granules in Delhi",
             "weights": {"price": 0.05, "reliability": 0.45, "quality": 0.30, "availability": 0.20},
         },
     ).json()
     cheap_res = client.post(
         "/api/v1/procurement/match",
         json={
-            "text": "Need 500 kg food-grade PP granules in Mumbai",
+            "text": "Need 500 kg food-grade PP granules in Delhi",
             "weights": {"price": 0.80, "availability": 0.05, "reliability": 0.05, "quality": 0.05, "delivery": 0.03, "response": 0.01, "product": 0.01},
         },
     ).json()
@@ -110,13 +109,12 @@ def test_stateless_signed_session_token_across_cold_container():
     assert d1["status"] == "clarify"
     assert d1["session_token"]
 
-    # Simulate a brand-new cold Vercel container wiping in-memory STORE
     STORE.clear()
 
     r2 = client.post(
         "/api/v1/procurement/match",
         json={
-            "text": "Deliver to Bengaluru",
+            "text": "Deliver to Gurugram",
             "session_id": d1["session_id"],
             "session_token": d1["session_token"],
         },
@@ -126,7 +124,7 @@ def test_stateless_signed_session_token_across_cold_container():
     assert d2["status"] == "matches"
     assert d2["extracted"]["product"] == "aluminum-sheet"
     assert d2["extracted"]["quantity"] == 25
-    assert d2["extracted"]["city"] == "Bengaluru"
+    assert d2["extracted"]["city"] == "Gurugram"
     assert d2["matches"][0]["id"] == "S21"
 
 
@@ -137,7 +135,7 @@ def test_tampered_or_missing_session_token_graceful_fallback():
     r = client.post(
         "/api/v1/procurement/match",
         json={
-            "text": "Deliver to Mumbai",
+            "text": "Deliver to Noida",
             "session_id": "cold-session-123",
             "session_token": "tampered.invalid.signature",
         },
@@ -157,33 +155,50 @@ def test_cold_start_procurement_analytics():
     assert data["live"]["match_acceptance_rate"] > 0.0
 
 
-def test_telemetry_export_captures_searches_and_feedback():
+def test_admin_login_and_rbac_protected_telemetry_export(monkeypatch):
+    monkeypatch.setenv("MARKETFLOW_ADMIN_KEY", "s3cret-admin")
+
     m = client.post(
         "/api/v1/procurement/match",
-        json={"text": "Need 500 kg food-grade PP granules in Mumbai"},
+        json={"text": "Need 500 kg food-grade PP granules in Noida"},
     ).json()
     client.post(
         "/api/v1/procurement/feedback",
         json={"session_id": m["session_id"], "supplier_id": "S1", "action": "quoted"},
     )
-    client.post("/api/v1/telemetry/event", json={"visitor_id": "visitor-abc123", "event": "page_view", "path": "/procurement"})
-    status = client.get("/api/v1/telemetry/status").json()
-    assert status["counts"]["client_events"] == 1
-    assert status["supabase"]["configured"] is False
-    exp = client.get("/api/v1/telemetry/export")
+    client.post(
+        "/api/v1/telemetry/event",
+        json={"visitor_id": "visitor-abc123", "event": "page_view", "path": "/procurement"},
+    )
+
+    # Public status must not leak counts or customer info
+    pub = client.get("/api/v1/telemetry/status").json()
+    assert pub["healthy"] is True
+    assert pub["region"] == "Delhi NCR"
+    assert "counts" not in pub
+
+    # Unauthenticated export & session check must fail with 401
+    assert client.get("/api/v1/telemetry/export").status_code == 401
+    assert client.get("/api/v1/telemetry/admin/session").status_code == 401
+    assert client.post("/api/v1/telemetry/admin/login", json={"admin_key": "wrong-key"}).status_code == 401
+
+    # Valid admin login issues Bearer token that unlocks session & export
+    login = client.post("/api/v1/telemetry/admin/login", json={"admin_key": "s3cret-admin"})
+    assert login.status_code == 200
+    token = login.json()["admin_token"]
+
+    sess = client.get("/api/v1/telemetry/admin/session", headers={"Authorization": f"Bearer {token}"})
+    assert sess.status_code == 200
+    assert sess.json()["instance_counts"]["client_events"] == 1
+
+    exp = client.get("/api/v1/telemetry/export", headers={"Authorization": f"Bearer {token}"})
     assert exp.status_code == 200
     body = exp.json()
     assert body["counts"]["match_events"] >= 1
     assert body["counts"]["feedback"] >= 1
-    assert body["match_events"][-1]["query_text"] == "Need 500 kg food-grade PP granules in Mumbai"
+    assert body["match_events"][-1]["query_text"] == "Need 500 kg food-grade PP granules in Noida"
 
-
-def test_export_requires_admin_key_when_configured_and_fails_closed_on_vercel(monkeypatch):
-    monkeypatch.setenv("MARKETFLOW_ADMIN_KEY", "s3cret-admin")
-    assert client.get("/api/v1/telemetry/export").status_code == 401
-    assert client.get("/api/v1/telemetry/export", headers={"x-admin-key": "wrong"}).status_code == 401
-    assert client.get("/api/v1/telemetry/export", headers={"x-admin-key": "s3cret-admin"}).status_code == 200
-
+    # On Vercel without MARKETFLOW_ADMIN_KEY configured, fails closed (503)
     monkeypatch.delenv("MARKETFLOW_ADMIN_KEY")
     monkeypatch.setenv("VERCEL", "1")
     assert client.get("/api/v1/telemetry/export").status_code == 503

@@ -1,12 +1,12 @@
 # MarketFlow — Marketplace Intelligence & Matching Platform
 
-**MarketFlow** (`reqmatch`) is a full-stack marketplace engineering platform demonstrating two distinct two-sided matching problems inside one modular monolith:
+**MarketFlow** (`reqmatch`) is a full-stack marketplace engineering platform built around **Delhi NCR industrial & commercial hubs** (`Bawana · Rohini`, `Connaught Place`, `Noida · Ghaziabad`, `Mayapuri · Naraina`, `Gurugram · Manesar`, `Okhla · Faridabad`), demonstrating two distinct two-sided matching problems inside one modular monolith:
 
-1. **Module 1 — Buyer & Supplier Intelligence (`/procurement`):** Multilingual (English, Hindi, Hinglish) B2B requirement extraction, multi-turn clarification with mid-flow revision support, hard operational eligibility filtering (MOQ, capacity, specs, serviceable city, unit normalization), and configurable 7-factor weighted supplier ranking.
-2. **Module 2 — Real-Time Supply-Demand Simulator (`/dispatch`):** A Python `heapq` discrete-event simulator across a 6-zone synthetic metro comparing **Algorithm A (Greedy Nearest Available)** against **Algorithm B (Batched Minimum-Cost Bipartite Matching via Kuhn-Munkres)**, including offer rejections, rider cancellations, zone-deficit incentives, and per-zone `p90`/`p95` wait equity.
-3. **Experiment Lab & Analytics (`/experiments`, `/analytics`):** Paired-seed A/B dispatch comparisons, offline 10-profile procurement benchmarking, and live feedback telemetry.
+1. **Module 1 — Buyer & Supplier Intelligence (`/procurement`):** Multilingual (English, Hindi, Hinglish) B2B requirement extraction, multi-turn clarification with mid-flow revision support, hard operational eligibility filtering (MOQ, capacity, specs, serviceable Delhi NCR hub, unit normalization), and configurable 7-factor weighted supplier ranking.
+2. **Module 2 — Real-Time Supply-Demand Simulator (`/dispatch`):** A Python `heapq` discrete-event simulator across the 6-hub Delhi NCR freight grid comparing **Algorithm A (Greedy Nearest Available)** against **Algorithm B (Batched Minimum-Cost Bipartite Matching via Kuhn-Munkres)**, including offer rejections, rider cancellations, zone-deficit incentives, and per-hub `p90`/`p95` wait equity.
+3. **Experiment Lab, Public Benchmarks & Owner Admin Console (`/experiments`, `/analytics`, `/admin`):** Paired-seed A/B dispatch comparisons, offline 25-profile procurement benchmarking, public aggregate benchmarks, and an RBAC-protected `/admin` console (signed HMAC-SHA256 admin session gating customer directory, raw RFQ search logs, feedback logs, and JSON/CSV exports).
 
-> **Honesty Notice:** Supplier catalogs, response/quality/reliability scores, city coordinates, and Haversine+congestion ETAs are **synthetic demonstration estimates**, never represented as verified supplier performance or real navigation ETAs.
+> **Honesty Notice:** Supplier catalogs, response/quality/reliability scores, NCR zone coordinates, and Haversine+congestion ETAs are **synthetic demonstration proxies**, never represented as verified supplier performance or real navigation ETAs.
 
 ---
 
@@ -17,22 +17,22 @@ reqmatch/
 ├── api/index.py                 # Vercel Python ASGI bridge -> backend/app/main.py
 ├── backend/
 │   ├── app/
-│   │   ├── api/v1/endpoints/    # procurement.py, simulator.py
+│   │   ├── api/v1/endpoints/    # procurement.py, simulator.py, telemetry.py (Admin RBAC)
 │   │   ├── modules/procurement/ # extractor, clarifier, supplier_search, ranking, metrics, schemas
 │   │   ├── modules/dispatch/    # zones, eta, eligibility, events, nearest_matcher, batch_matcher, incentives, simulator, metrics
-│   │   ├── shared/              # config, llm (optional LM Studio / cloud API), store
+│   │   ├── shared/              # config, llm (optional LM Studio / cloud API), store, supabase_rest
 │   │   └── main.py
-│   └── tests/                   # pytest suites for Module 1 & Module 2
+│   └── tests/                   # pytest suites for Module 1, Module 2 & Admin RBAC (16 tests)
 ├── frontend/                    # Next.js 16.5 (App Router, Turbopack) + React 19 + Tailwind CSS v4
-│   └── src/app/                 # /, /procurement, /dispatch, /experiments, /analytics, /backend-test
+│   └── src/app/                 # /, /procurement, /dispatch, /experiments, /analytics, /auth, /admin, /backend-test
 ├── data/
-│   ├── procurement/             # suppliers.csv (22 synthetic rows), evaluation_cases.jsonl (10 profiles)
-│   └── dispatch/                # zones.json (6 zones), scenarios.json (7 scenarios)
+│   ├── procurement/             # suppliers.csv (22 Delhi NCR rows), evaluation_cases.jsonl (25 profiles)
+│   └── dispatch/                # zones.json (6 Delhi NCR hubs), scenarios.json (7 NCR scenarios)
 ├── database/                    # PostgreSQL + pgvector DDL migrations & seed SQL
 ├── scripts/                     # seed_catalog.py, evaluate.py, run_simulation.py
 ├── docs/                        # PRD, ARCHITECTURE, MATCHING_ALGORITHMS, EXPERIMENTS, METRICS, USER_FEEDBACK, INTERVIEW_GUIDE
 ├── requirements.txt             # Vercel Python dependencies
-└── vercel.json                  # Unified Vercel deployment config (Next.js + FastAPI)
+└── vercel.json                  # Unified Vercel Services config (Next.js frontend + FastAPI backend)
 ```
 
 ---

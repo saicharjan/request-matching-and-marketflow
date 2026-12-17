@@ -140,6 +140,12 @@ def diagnose_no_match(suppliers: list[Supplier], requirement: ExtractedRequireme
         return f"No {requirement.product_name} supplier carries all requested specs ({', '.join(sorted(requirement.specs))})."
     city_matches = [s for s in spec_matches if requirement.city in s.serviceable]
     if not city_matches:
+        ncr_hubs = {"Delhi", "Noida", "Gurugram", "Okhla", "Faridabad", "Ghaziabad", "Mayapuri", "Bawana"}
+        if requirement.city and requirement.city not in ncr_hubs:
+            return (
+                f"Outside active region: MarketFlow currently serves Delhi NCR industrial hubs "
+                f"(Noida, Okhla, Gurugram, Faridabad, Mayapuri, Bawana, Ghaziabad); no active supplier services {requirement.city}."
+            )
         return f"No {requirement.product_name} supplier with matching specs services {requirement.city}."
     unit_matches = [s for s in city_matches if s.unit == requirement.unit]
     if not unit_matches:

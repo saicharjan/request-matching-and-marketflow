@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { MetricCard } from "@/components/MetricCard";
-import { SimulatedProxyBadge } from "@/components/SimulatedProxyBadge";
+import { isAdminAuthenticated } from "@/lib/admin";
 import { apiFetch } from "@/lib/api";
 import type { SimulationMetrics } from "@/lib/types";
 
@@ -41,25 +43,6 @@ type RunSummary = {
   metrics: SimulationMetrics;
 };
 
-type TelemetryStatus = {
-  storage_mode: string;
-  counts: {
-    active_sessions: number;
-    match_events: number;
-    feedback: number;
-    simulation_runs: number;
-    client_events: number;
-  };
-  supabase: {
-    configured: boolean;
-    reachable: boolean;
-    detail: string;
-    telemetry_rows?: number;
-    customers?: number;
-  };
-  admin_key_required: boolean;
-};
-
 function mergeRuns(serverRuns: RunSummary[]): RunSummary[] {
   let clientRuns: RunSummary[] = [];
   try {
@@ -88,249 +71,175 @@ function mergeRuns(serverRuns: RunSummary[]): RunSummary[] {
 export default function AnalyticsPage() {
   const [proc, setProc] = useState<ProcurementAnalytics | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
-  const [telemetry, setTelemetry] = useState<TelemetryStatus | null>(null);
-  const [adminKey, setAdminKey] = useState("");
-  const [localEventsCount, setLocalEventsCount] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  function readBrowserTelemetry(): unknown[] {
-    try {
-      const raw = localStorage.getItem("marketflow_local_telemetry");
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
 
   async function refreshAll() {
     setError(null);
     try {
-      const [pRes, rRes, tRes] = await Promise.all([
+      const [pRes, rRes] = await Promise.all([
         apiFetch<ProcurementAnalytics>("/api/v1/procurement/analytics"),
         apiFetch<{ runs: RunSummary[] }>("/api/v1/simulator/runs"),
-        apiFetch<TelemetryStatus>("/api/v1/telemetry/status"),
       ]);
       setProc(pRes);
       setRuns(mergeRuns(rRes.runs));
-      setTelemetry(tRes);
-      setLocalEventsCount(readBrowserTelemetry().length);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics.");
+      setError(err instanceof Error ? err.message : "Failed to load benchmarks.");
     }
-  }
-
-  async function downloadTelemetryJson() {
-    setError(null);
-    let serverExport: unknown = null;
-    try {
-      serverExport = await apiFetch<unknown>("/api/v1/telemetry/export", {
-        headers: adminKey ? { "x-admin-key": adminKey } : {},
-      });
-    } catch (err) {
-      setError(
-        `Server export unavailable (${err instanceof Error ? err.message : "unknown"}). Downloaded browser-only data.`
-      );
-    }
-    const browserEvents = readBrowserTelemetry();
-    const bundle = {
-      exported_at: new Date().toISOString(),
-      server_telemetry: serverExport,
-      browser_local_telemetry: browserEvents,
-      browser_live_runs: runs.filter((r) => r.source === "live"),
-    };
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `marketflow-telemetry-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   useEffect(() => {
+    const sync = () => setIsAdmin(isAdminAuthenticated());
+    sync();
+    window.addEventListener("marketflow-admin-changed", sync);
+
     let active = true;
     Promise.all([
       apiFetch<ProcurementAnalytics>("/api/v1/procurement/analytics"),
       apiFetch<{ runs: RunSummary[] }>("/api/v1/simulator/runs"),
-      apiFetch<TelemetryStatus>("/api/v1/telemetry/status"),
     ])
-      .then(([pRes, rRes, tRes]) => {
+      .then(([pRes, rRes]) => {
         if (!active) return;
         setProc(pRes);
         setRuns(mergeRuns(rRes.runs));
-        setTelemetry(tRes);
-        setLocalEventsCount(readBrowserTelemetry().length);
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to load analytics.");
+        setError(err instanceof Error ? err.message : "Failed to load benchmarks.");
       });
     return () => {
       active = false;
+      window.removeEventListener("marketflow-admin-changed", sync);
     };
   }, []);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DFDCD2] pb-4">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E3E8EF] pb-4">
         <div>
-          <div className="font-mono text-[11px] uppercase tracking-wider text-[#5C6068]">
-            Marketplace Analytics &amp; Data Collection
-          </div>
-          <h1 className="mt-1 font-serif text-3xl tracking-tight text-[#121316]">
-            Telemetry &amp; Performance Overview
+          <h1 className="font-serif text-3xl tracking-tight text-[#0B1120] sm:text-4xl">
+            Marketplace Performance Benchmarks
           </h1>
+          <p className="mt-1 text-sm text-[#475569]">
+            Aggregate quality, latency, and dispatch efficiency benchmarks across Delhi NCR. Raw customer logs and data exports are restricted to the Admin Console.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={downloadTelemetryJson}
-            className="mf-btn-primary px-3.5 py-2 text-xs font-medium"
+            type="button"
+            onClick={() => void refreshAll()}
+            className="mf-btn-secondary px-3.5 py-2 text-xs font-semibold"
           >
-            Download Telemetry JSON
+            Refresh Benchmarks
           </button>
-          <button
-            onClick={refreshAll}
-            className="mf-btn-secondary px-3.5 py-2 text-xs font-medium"
+          <Link
+            href="/admin"
+            className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
           >
-            Refresh
-          </button>
+            <span>{isAdmin ? "Open Admin Console" : "Admin Sign-In for Export"}</span>
+            <span aria-hidden="true">→</span>
+          </Link>
         </div>
       </div>
 
       {error ? (
-        <div className="rounded-md border border-[#BE123C]/30 bg-[#FFF1F2] p-4 text-xs text-[#BE123C]">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
           {error}
         </div>
       ) : null}
 
-      {/* Data Collection & Storage Status Strip */}
-      {telemetry ? (
-        <div className="mf-panel p-4 space-y-3 bg-[#FAF9F5]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#121316]">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    telemetry.supabase.reachable ? "bg-[#0D7A5F]" : telemetry.supabase.configured ? "bg-[#BE123C]" : "bg-[#C2410C]"
-                  }`}
-                />
-                Storage · {telemetry.storage_mode}
-              </div>
-              <p className="text-xs text-[#5C6068]">
-                Database:{" "}
-                {telemetry.supabase.reachable
-                  ? `Supabase connected ✓ (${telemetry.supabase.customers ?? 0} registered customers · ${telemetry.supabase.telemetry_rows ?? 0} total stored events)`
-                  : `not connected — ${telemetry.supabase.detail}`}
-              </p>
-              <p className="text-xs text-[#5C6068]">
-                This server instance: {telemetry.counts.match_events} searches · {telemetry.counts.feedback} feedback · {telemetry.counts.simulation_runs} runs · {telemetry.counts.client_events} page views · this browser: {localEventsCount} events
-              </p>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-[#5C6068]">
-              Admin key
-              <input
-                type="password"
-                value={adminKey}
-                onChange={(e) => setAdminKey(e.target.value)}
-                placeholder={telemetry.admin_key_required ? "required for export" : "optional locally"}
-                className="w-44 rounded-md border border-[#C9C4B8] bg-white px-2 py-1.5 font-mono text-xs text-[#121316]"
-              />
-            </label>
-          </div>
-        </div>
-      ) : null}
-
       {proc ? (
-        <section className="space-y-3">
+        <section className="space-y-3 mf-fade-up">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[#121316]">
-              Module 1 — Buyer &amp; Supplier Intelligence
+            <h2 className="text-base font-bold text-[#0B1120]">
+              Engine 01 · B2B RFQ Qualification &amp; Supplier Ranking
             </h2>
-            <span className="rounded border border-[#DFDCD2] bg-white px-2.5 py-0.5 font-mono text-[11px] text-[#5C6068]">
-              {proc.live.mode === "live" ? "Live Session Data" : "Cold-Start Baseline + Benchmark"}
+            <span className="rounded-full bg-[#F1F5F9] px-3 py-0.5 font-mono text-[11px] font-medium text-[#475569]">
+              25 Delhi NCR Evaluation Profiles
             </span>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard
-              label="Extraction Accuracy"
-              value={`${(proc.benchmark.extraction_accuracy * 100).toFixed(1)}%`}
-              subtext={`${proc.benchmark.cases_evaluated} benchmark buyer profiles`}
+              label="Slot Extraction Accuracy"
+              value={<AnimatedNumber value={proc.benchmark.extraction_accuracy * 100} decimals={1} suffix="%" />}
+              subtext={`${proc.benchmark.cases_evaluated} adversarial NCR profiles`}
               accent="teal"
             />
             <MetricCard
-              label="Recall@5"
-              value={`${(proc.benchmark.recall_at_5 * 100).toFixed(1)}%`}
-              subtext="Relevant suppliers in top 5"
+              label="Shortlist Recall@5"
+              value={<AnimatedNumber value={proc.benchmark.recall_at_5 * 100} decimals={1} suffix="%" />}
+              subtext="Relevant manufacturers in top 5"
               accent="teal"
             />
             <MetricCard
-              label="Acceptance / Conversion"
-              value={`${(proc.live.match_acceptance_rate * 100).toFixed(0)}% / ${(proc.live.buyer_conversion_rate * 100).toFixed(0)}%`}
-              subtext={
-                proc.live.feedback_count > 0
-                  ? `${proc.live.feedback_count} live buyer actions`
-                  : "Baseline estimate (0 live actions yet)"
-              }
+              label="Price Competitiveness"
+              value={<AnimatedNumber value={proc.live.avg_price_competitiveness * 100} decimals={0} suffix="%" />}
+              subtext="Normalized within eligible shortlist"
               accent="sky"
-              simulatedBadge={proc.live.feedback_count === 0}
             />
             <MetricCard
-              label="p95 Latency / Cost"
+              label="p95 Parse Latency"
               value={`${proc.live.p95_latency_ms} ms`}
-              subtext={`$${proc.benchmark.avg_cost_per_query_usd} / query (rules baseline)`}
+              subtext={`$${proc.benchmark.avg_cost_per_query_usd} / query deterministic path`}
               accent="amber"
             />
           </div>
-          <p className="text-[11px] text-[#5C6068]">{proc.notice}</p>
         </section>
       ) : null}
 
-      <section className="mf-panel p-6 space-y-4">
+      <section className="mf-panel p-6 space-y-4 mf-fade-up mf-stagger-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-[#121316]">
-            Module 2 — Dispatch Simulation Runs ({runs.length})
-          </h2>
-          <SimulatedProxyBadge />
+          <div>
+            <h2 className="text-base font-bold text-[#0B1120]">
+              Engine 02 · Delhi NCR Dispatch Simulation Runs ({runs.length})
+            </h2>
+            <p className="text-xs text-[#64748B]">
+              Baseline seed-42 benchmarks plus any simulations run in your current browser session.
+            </p>
+          </div>
+          <Link href="/dispatch" className="text-xs font-semibold text-[#2563EB] hover:underline">
+            Run New NCR Scenario →
+          </Link>
         </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-[#DFDCD2] font-mono text-[11px] uppercase text-[#5C6068]">
-                <th className="py-2 pr-3">Run ID</th>
-                <th className="py-2 pr-3">Source</th>
-                <th className="py-2 pr-3">Scenario</th>
-                <th className="py-2 pr-3">Algorithm</th>
-                <th className="py-2 pr-3">Seed</th>
-                <th className="py-2 pr-3">Completion</th>
-                <th className="py-2 pr-3">Avg ETA</th>
-                <th className="py-2 pr-3">p95 Wait</th>
-                <th className="py-2">Utilisation</th>
+              <tr className="border-b border-[#E3E8EF] font-mono text-[11px] uppercase text-[#64748B]">
+                <th className="py-2.5 pr-3">Run ID</th>
+                <th className="py-2.5 pr-3">Origin</th>
+                <th className="py-2.5 pr-3">NCR Scenario</th>
+                <th className="py-2.5 pr-3">Strategy</th>
+                <th className="py-2.5 pr-3">Seed</th>
+                <th className="py-2.5 pr-3">Completion</th>
+                <th className="py-2.5 pr-3">Mean ETA</th>
+                <th className="py-2.5 pr-3">p95 Wait</th>
+                <th className="py-2.5">Fleet Util.</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ECEAE2]">
+            <tbody className="divide-y divide-[#F1F5F9]">
               {runs.map((r) => (
-                <tr key={r.run_id} className="text-[#121316]">
-                  <td className="py-2.5 pr-3 font-mono font-medium text-[#1D4ED8]">{r.run_id}</td>
+                <tr key={r.run_id} className="transition-colors hover:bg-[#F8FAFC]">
+                  <td className="py-2.5 pr-3 font-mono font-semibold text-[#2563EB]">{r.run_id}</td>
                   <td className="py-2.5 pr-3">
                     <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                         r.source === "live"
-                          ? "bg-[#ECFDF5] text-[#0D7A5F]"
-                          : "bg-[#EFECE4] text-[#5C6068]"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-[#F1F5F9] text-[#64748B]"
                       }`}
                     >
                       {r.source ?? "baseline"}
                     </span>
                   </td>
-                  <td className="py-2.5 pr-3">{r.scenario_name}</td>
+                  <td className="py-2.5 pr-3 font-medium text-[#0B1120]">{r.scenario_name}</td>
                   <td className="py-2.5 pr-3 font-mono capitalize">{r.algorithm}</td>
                   <td className="py-2.5 pr-3 font-mono tabular-nums">{r.seed}</td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums text-[#0D7A5F]">
+                  <td className="py-2.5 pr-3 font-mono font-semibold tabular-nums text-[#059669]">
                     {(r.metrics.match_completion_rate * 100).toFixed(1)}%
                   </td>
                   <td className="py-2.5 pr-3 font-mono tabular-nums">{r.metrics.avg_pickup_eta_s}s</td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums text-[#C2410C]">
+                  <td className="py-2.5 pr-3 font-mono font-semibold tabular-nums text-[#EA580C]">
                     {r.metrics.p95_pickup_wait_s}s
                   </td>
                   <td className="py-2.5 font-mono tabular-nums">

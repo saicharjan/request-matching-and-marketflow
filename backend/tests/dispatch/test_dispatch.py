@@ -58,10 +58,10 @@ def test_eligibility_and_rejection_exclusion():
 
 def test_batch_matcher_respects_max_cardinality_with_sparse_eligibility():
     zones = load_zones()
-    p1 = PartnerState("D1", 19.08, 72.87, "Z2", "standard", "available", 1.0, 0.9, 0.05)
-    p2 = PartnerState("D2", 19.16, 72.86, "Z1", "xl", "available", 1.0, 0.9, 0.05)
-    r1 = RequestState("R1", 0.0, 19.08, 72.87, "Z2", 19.09, 72.90, "Z6", "standard", 600.0)
-    r2 = RequestState("R2", 0.0, 19.16, 72.86, "Z1", 19.08, 72.87, "Z2", "xl", 600.0)
+    p1 = PartnerState("D1", 28.633, 77.219, "Z2", "standard", "available", 1.0, 0.9, 0.05)
+    p2 = PartnerState("D2", 28.662, 77.185, "Z1", "xl", "available", 1.0, 0.9, 0.05)
+    r1 = RequestState("R1", 0.0, 28.633, 77.219, "Z2", 28.586, 77.246, "Z6", "standard", 600.0)
+    r2 = RequestState("R2", 0.0, 28.662, 77.185, "Z1", 28.633, 77.219, "Z2", "xl", 600.0)
 
     matches = match_batch_bipartite([r1, r2], [p1, p2], zones, 5.0)
     pair_ids = {(r.id, p.id) for r, p, _eta in matches}
