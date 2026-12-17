@@ -1,0 +1,72 @@
+{
+  "city_name": "Meridian Metro (Synthetic)",
+  "notice": "Illustrative synthetic city zones and coordinates only. No real driver or rider locations are represented.",
+  "zones": [
+    {
+      "id": "Z1",
+      "name": "North",
+      "label": "North (Zone 1)",
+      "lat": 19.094,
+      "lon": 72.872,
+      "radius_km": 0.9,
+      "base_speed_kmh": 30.0,
+      "congestion_factor": 1.15,
+      "neighbors": ["Z2", "Z3", "Z4"]
+    },
+    {
+      "id": "Z2",
+      "name": "Central",
+      "label": "Central (Zone 2)",
+      "lat": 19.075,
+      "lon": 72.872,
+      "radius_km": 0.85,
+      "base_speed_kmh": 24.0,
+      "congestion_factor": 1.35,
+      "neighbors": ["Z1", "Z3", "Z4", "Z5", "Z6"]
+    },
+    {
+      "id": "Z3",
+      "name": "East",
+      "label": "East (Zone 3)",
+      "lat": 19.077,
+      "lon": 72.892,
+      "radius_km": 0.9,
+      "base_speed_kmh": 28.0,
+      "congestion_factor": 1.20,
+      "neighbors": ["Z1", "Z2", "Z5", "Z6"]
+    },
+    {
+      "id": "Z4",
+      "name": "West",
+      "label": "West (Zone 4)",
+      "lat": 19.073,
+      "lon": 72.852,
+      "radius_km": 0.9,
+      "base_speed_kmh": 27.0,
+      "congestion_factor": 1.22,
+      "neighbors": ["Z1", "Z2", "Z5"]
+    },
+    {
+      "id": "Z5",
+      "name": "South",
+      "label": "South (Zone 5)",
+      "lat": 19.056,
+      "lon": 72.870,
+      "radius_km": 0.85,
+      "base_speed_kmh": 26.0,
+      "congestion_factor": 1.28,
+      "neighbors": ["Z2", "Z3", "Z4", "Z6"]
+    },
+    {
+      "id": "Z6",
+      "name": "Airport",
+      "label": "Airport (Zone 6)",
+      "lat": 19.084,
+      "lon": 72.885,
+      "radius_km": 0.8,
+      "base_speed_kmh": 34.0,
+      "congestion_factor": 1.10,
+      "neighbors": ["Z2", "Z3", "Z5"]
+    }
+  ]
+}

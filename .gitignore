@@ -1,0 +1,16 @@
+backend/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.marketflow_state/
+.env
+.env.*
+!.env.example
+frontend/node_modules/
+frontend/.next/
+frontend/.env*
+!frontend/.env.example
+frontend/.vercel
+*.tsbuildinfo
+.vercel
+.DS_Store

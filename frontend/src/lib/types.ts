@@ -1,0 +1,208 @@
+export type ExtractedFields = {
+  product: string | NoneOrString;
+  product_name: string | null;
+  specs: string[];
+  quantity: number | null;
+  unit: string | null;
+  city: string | null;
+  language: string;
+  extraction_source: string;
+};
+
+type NoneOrString = string | null;
+
+export type SupplierMatch = {
+  id: string;
+  name: string;
+  city: string;
+  product_name: string;
+  specs: string[];
+  moq: number;
+  capacity: number;
+  unit_price: number;
+  unit: string;
+  availability: string;
+  lead_time_days: number;
+  response_probability: number;
+  quality: number;
+  reliability: number;
+  score: number;
+  price_competitiveness: number;
+  reasons: string[];
+  score_breakdown: Record<string, number>;
+};
+
+export type MatchResponse = {
+  session_id: string;
+  session_token?: string | null;
+  status: "clarify" | "matches" | "no_match";
+  question: string | null;
+  diagnostic: string | null;
+  extracted: ExtractedFields;
+  matches: SupplierMatch[];
+  latency_ms: number;
+  notice: string;
+};
+
+export type CatalogSupplier = {
+  id: string;
+  name: string;
+  product: string;
+  product_name: string;
+  specs: string[];
+  moq: number;
+  capacity: number;
+  availability: string;
+  unit_price: number;
+  unit: string;
+  city: string;
+  serviceable: string[];
+  lead_time_days: number;
+  response_probability: number;
+  quality: number;
+  reliability: number;
+};
+
+export type ZoneInfo = {
+  id: string;
+  name: string;
+  label: string;
+  lat: number;
+  lon: number;
+  congestion_factor: number;
+  neighbors: string[];
+};
+
+export type ScenarioConfig = {
+  id: string;
+  name: string;
+  description: string;
+  duration_seconds: number;
+  num_partners: number;
+  request_rate_per_min: number;
+  spike_zone: string | null;
+  base_acceptance_prob: number;
+  base_cancellation_prob: number;
+  max_wait_seconds: number;
+  incentive_enabled: boolean;
+  incentive_bonus: number;
+};
+
+export type ZoneMetric = {
+  zone_id: string;
+  zone_name: string;
+  requests: number;
+  completed: number;
+  completion_rate: number;
+  avg_pickup_wait_s: number;
+  p90_pickup_wait_s: number;
+  p95_pickup_wait_s: number;
+};
+
+export type SimulationMetrics = {
+  duration_seconds: number;
+  total_requests: number;
+  completed_requests: number;
+  cancelled_requests: number;
+  offers_sent: number;
+  offers_accepted: number;
+  avg_time_to_match_s: number;
+  avg_pickup_eta_s: number;
+  avg_actual_pickup_wait_s: number;
+  p90_pickup_wait_s: number;
+  p95_pickup_wait_s: number;
+  match_completion_rate: number;
+  driver_utilisation: number;
+  avg_idle_time_s: number;
+  incentive_cost: number;
+  incentive_cost_per_completion: number;
+  acceptance_rate: number;
+  cancellation_rate: number;
+  zone_metrics: ZoneMetric[];
+};
+
+export type SimulationRunResponse = {
+  run_id: string;
+  scenario_id: string;
+  scenario_name: string;
+  algorithm: "nearest" | "batched";
+  seed: number;
+  batch_window_seconds: number;
+  incentive_enabled: boolean;
+  eta_notice: string;
+  metrics: SimulationMetrics;
+  zones: ZoneInfo[];
+  partners: {
+    id: string;
+    zone_id: string;
+    lat: number;
+    lon: number;
+    vehicle_type: string;
+    status: string;
+    busy_time_s: number;
+    incentive_earned: number;
+  }[];
+  requests_sample: {
+    id: string;
+    arrival_time_s: number;
+    pickup_zone_id: string;
+    dropoff_zone_id: string;
+    pickup_lat: number;
+    pickup_lon: number;
+    dropoff_lat: number;
+    dropoff_lon: number;
+    vehicle_type: string;
+    status: string;
+    assigned_partner_id: string | null;
+    matched_time_s: number | null;
+    pickup_completed_time_s: number | null;
+    completed_time_s: number | null;
+    estimated_pickup_eta_s: number | null;
+    match_partner_lat: number | null;
+    match_partner_lon: number | null;
+    match_partner_zone_id: string | null;
+  }[];
+  paired_comparison?: {
+    nearest: {
+      p95_pickup_wait_s: number;
+      avg_pickup_eta_s: number;
+      match_completion_rate: number;
+      avg_time_to_match_s: number;
+    };
+    batched: {
+      p95_pickup_wait_s: number;
+      avg_pickup_eta_s: number;
+      match_completion_rate: number;
+      avg_time_to_match_s: number;
+    };
+    p95_wait_reduction_s: number;
+    avg_eta_reduction_s: number;
+    completion_gain_pp: number;
+  };
+  event_log: {
+    sim_time_s: number;
+    formatted_time: string;
+    event_type: string;
+    entity_id: string;
+    zone_id: string | null;
+    message: string;
+    details: Record<string, unknown>;
+  }[];
+};
+
+export type StatSummary = {
+  mean: number;
+  std: number;
+  min: number;
+  max: number;
+};
+
+export type ExperimentCompareResponse = {
+  scenario_id: string;
+  scenario_name: string;
+  seeds: number[];
+  batch_window_seconds: number;
+  nearest_summary: Record<string, StatSummary>;
+  batched_summary: Record<string, StatSummary>;
+  batched_minus_nearest: Record<string, number>;
+};
