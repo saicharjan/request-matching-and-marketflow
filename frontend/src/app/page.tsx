@@ -79,19 +79,20 @@ export default function OverviewPage() {
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               href="/procurement"
-              className="rounded-md bg-[#121316] px-4 py-2.5 text-[13px] font-medium text-white transition hover:bg-[#272A30]"
+              className="mf-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium"
             >
               Open Buyer Assistant
+              <span aria-hidden="true">→</span>
             </Link>
             <Link
               href="/dispatch"
-              className="rounded-md border border-[#121316] bg-white px-4 py-2.5 text-[13px] font-medium text-[#121316] transition hover:bg-[#EFECE4]"
+              className="mf-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium"
             >
               Launch Dispatch Simulator
             </Link>
             <Link
               href="/experiments"
-              className="px-3 py-2 text-[13px] font-medium text-[#5C6068] underline decoration-[#C9C4B8] underline-offset-4 hover:text-[#121316]"
+              className="px-3 py-2 text-[13px] font-medium text-[#5C6068] underline decoration-[#C9C4B8] underline-offset-4 transition-colors hover:text-[#121316]"
             >
               Run Paired A/B Lab →
             </Link>
@@ -140,7 +141,7 @@ export default function OverviewPage() {
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {CORE_QUESTIONS.map((item) => (
-            <div key={item.num} className="mf-panel flex flex-col justify-between p-5">
+            <div key={item.num} className="mf-panel mf-panel-interactive flex flex-col justify-between p-5">
               <div>
                 <div className="font-mono text-[11px] text-[#868B94]">{item.num}</div>
                 <h3 className="mt-2 text-sm font-semibold leading-snug text-[#121316]">

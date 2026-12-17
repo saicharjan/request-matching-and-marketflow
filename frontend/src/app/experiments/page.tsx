@@ -138,7 +138,7 @@ export default function ExperimentsPage() {
           <button
             onClick={runComparison}
             disabled={loadingSim}
-            className="rounded-md bg-[#121316] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#272A30] disabled:opacity-50"
+            className="mf-btn-primary px-4 py-2 text-xs font-medium disabled:opacity-50"
           >
             {loadingSim ? "Running Paired Seeds..." : `Run ${numSeeds}-Seed A/B Comparison`}
           </button>

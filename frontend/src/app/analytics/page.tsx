@@ -185,13 +185,13 @@ export default function AnalyticsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={downloadTelemetryJson}
-            className="rounded-md bg-[#121316] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#272A30]"
+            className="mf-btn-primary px-3.5 py-2 text-xs font-medium"
           >
             Download Telemetry JSON
           </button>
           <button
             onClick={refreshAll}
-            className="rounded-md border border-[#C9C4B8] bg-white px-3.5 py-2 text-xs font-medium text-[#121316] hover:bg-[#EFECE4]"
+            className="mf-btn-secondary px-3.5 py-2 text-xs font-medium"
           >
             Refresh
           </button>

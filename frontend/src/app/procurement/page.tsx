@@ -206,7 +206,7 @@ export default function ProcurementPage() {
                 <button
                   onClick={() => runMatch()}
                   disabled={loading}
-                  className="rounded-md bg-[#121316] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#272A30] disabled:opacity-50"
+                  className="mf-btn-primary px-4 py-2 text-xs font-medium disabled:opacity-50"
                 >
                   {loading ? "Matching..." : sessionId ? "Send Follow-Up Turn" : "Find Eligible Suppliers"}
                 </button>
@@ -380,7 +380,7 @@ export default function ProcurementPage() {
                     </div>
 
                     {result.matches.map((m, idx) => (
-                      <div key={m.id} className="mf-panel p-5 space-y-3.5">
+                      <div key={m.id} className="mf-panel mf-panel-interactive mf-fade-up p-5 space-y-3.5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <div className="flex items-center gap-2">
@@ -412,7 +412,7 @@ export default function ProcurementPage() {
 
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFECE4]">
                           <div
-                            className="h-full rounded-full bg-[#0D7A5F]"
+                            className="h-full rounded-full bg-[#0D7A5F] transition-[width] duration-500 ease-out"
                             style={{ width: `${Math.min(100, m.score * 100)}%` }}
                           />
                         </div>

@@ -135,7 +135,7 @@ export default function DispatchSimulatorPage() {
         <button
           onClick={executeRun}
           disabled={loading}
-          className="rounded-md bg-[#121316] px-5 py-2.5 text-xs font-medium text-white transition hover:bg-[#272A30] disabled:opacity-50"
+          className="mf-btn-primary px-5 py-2.5 text-xs font-medium disabled:opacity-50"
         >
           {loading ? "Simulating..." : "Run Discrete-Event Simulation"}
         </button>
@@ -367,7 +367,7 @@ export default function DispatchSimulatorPage() {
         <>
           {cmp ? (
             <div
-              className={`mf-panel border-l-4 p-4 ${
+              className={`mf-panel mf-fade-up border-l-4 p-4 ${
                 cmp.p95_wait_reduction_s >= 0
                   ? "border-l-[#0D7A5F] bg-[#FAFDFB]"
                   : "border-l-[#C2410C] bg-[#FFFBF7]"

@@ -22,7 +22,7 @@ export function MetricCard({
   }[accent];
 
   return (
-    <div className="mf-panel p-4">
+    <div className="mf-panel mf-panel-interactive p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="text-[11px] font-medium uppercase tracking-wider text-[#5C6068]">
           {label}
