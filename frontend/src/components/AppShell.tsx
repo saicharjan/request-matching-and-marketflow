@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { getStoredUser, type AuthUser } from "@/lib/auth";
 import { trackEvent } from "@/lib/telemetry";
 
 const NAV_ITEMS = [
@@ -16,6 +17,14 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const [user, setUser] = useState<AuthUser | null>(null);
+
+  useEffect(() => {
+    const sync = () => setUser(getStoredUser());
+    sync();
+    window.addEventListener("marketflow-auth-changed", sync);
+    return () => window.removeEventListener("marketflow-auth-changed", sync);
+  }, []);
 
   useEffect(() => {
     trackEvent("page_view", pathname);
@@ -77,9 +86,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          <div className="hidden lg:flex items-center gap-2 font-mono text-[11px] text-[#5C6068]">
-            <span className="h-2 w-2 rounded-full bg-[#0D7A5F]" />
-            <span>Dual-Engine Monolith</span>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/auth"
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium transition ${
+                pathname.startsWith("/auth")
+                  ? "border-[#121316] bg-[#121316] text-white"
+                  : "border-[#C9C4B8] bg-white text-[#121316] hover:bg-[#EFECE4]"
+              }`}
+            >
+              {user ? user.email.split("@")[0] : "Sign In / Sign Up"}
+            </Link>
           </div>
         </div>
       </header>

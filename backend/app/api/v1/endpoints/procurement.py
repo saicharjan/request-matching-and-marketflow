@@ -64,7 +64,7 @@ def match_buyers(body: MatchRequest) -> MatchResponse:
                 matched_ids=[],
                 top_supplier_response_prob=None,
                 avg_price_competitiveness=None,
-                query_text=body.text, visitor_id=body.visitor_id,
+                query_text=body.text, visitor_id=body.visitor_id, user_email=body.user_email,
             )
         )
         return MatchResponse(
@@ -124,7 +124,7 @@ def match_buyers(body: MatchRequest) -> MatchResponse:
                 if matches
                 else None
             ),
-            query_text=body.text, visitor_id=body.visitor_id,
+            query_text=body.text, visitor_id=body.visitor_id, user_email=body.user_email,
             diagnostic=diagnostic,
         )
     )
@@ -149,6 +149,7 @@ def submit_feedback(body: FeedbackRequest) -> FeedbackResponse:
             action=body.action,
             notes=body.notes,
             visitor_id=body.visitor_id,
+            user_email=body.user_email,
         )
     )
     return FeedbackResponse(recorded=True, total_feedback=len(STORE.feedback))

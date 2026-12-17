@@ -1,3 +1,5 @@
+import { getStoredUser } from "@/lib/auth";
+
 const VISITOR_KEY = "marketflow_visitor_id";
 
 export function getVisitorId(): string {
@@ -24,7 +26,13 @@ export function trackEvent(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       keepalive: true,
-      body: JSON.stringify({ visitor_id: getVisitorId(), event, path, meta }),
+      body: JSON.stringify({
+        visitor_id: getVisitorId(),
+        user_email: getStoredUser()?.email ?? null,
+        event,
+        path,
+        meta,
+      }),
     }).catch(() => {});
   } catch {
     // tracking must never break the UI

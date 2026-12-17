@@ -50,7 +50,13 @@ type TelemetryStatus = {
     simulation_runs: number;
     client_events: number;
   };
-  supabase: { configured: boolean; reachable: boolean; detail: string };
+  supabase: {
+    configured: boolean;
+    reachable: boolean;
+    detail: string;
+    telemetry_rows?: number;
+    customers?: number;
+  };
   admin_key_required: boolean;
 };
 
@@ -212,7 +218,10 @@ export default function AnalyticsPage() {
                 Storage · {telemetry.storage_mode}
               </div>
               <p className="text-xs text-[#5C6068]">
-                Database: {telemetry.supabase.reachable ? "Supabase connected ✓ (all visitors saved centrally)" : `not connected — ${telemetry.supabase.detail}`}
+                Database:{" "}
+                {telemetry.supabase.reachable
+                  ? `Supabase connected ✓ (${telemetry.supabase.customers ?? 0} registered customers · ${telemetry.supabase.telemetry_rows ?? 0} total stored events)`
+                  : `not connected — ${telemetry.supabase.detail}`}
               </p>
               <p className="text-xs text-[#5C6068]">
                 This server instance: {telemetry.counts.match_events} searches · {telemetry.counts.feedback} feedback · {telemetry.counts.simulation_runs} runs · {telemetry.counts.client_events} page views · this browser: {localEventsCount} events

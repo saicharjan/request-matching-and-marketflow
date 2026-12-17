@@ -99,6 +99,7 @@ class MatchEventRecord:
     query_text: str = ""
     diagnostic: str | None = None
     visitor_id: str | None = None
+    user_email: str | None = None
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -109,6 +110,7 @@ class FeedbackRecord:
     action: str  # accepted | rejected | quoted
     notes: str | None = None
     visitor_id: str | None = None
+    user_email: str | None = None
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -144,14 +146,19 @@ def _persist_telemetry_line(kind: str, payload: dict[str, Any]) -> None:
 
 
 def supabase_config() -> tuple[str, str] | None:
-    url = (os.environ.get("SUPABASE_URL") or "").strip()
-    key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    url = (os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or "").strip()
+    key = (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or os.environ.get("SUPABASE_API_KEY")
+        or os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+        or ""
+    ).strip()
     if url and key:
         return url.rstrip("/"), key
     return None
 
 
-def _sb_request(method: str, path_query: str, body: Any = None, timeout: float = 3.0) -> Any:
+def _sb_request(method: str, path_query: str, body: Any = None, timeout: float = 3.0, prefer_minimal: bool = True) -> Any:
     cfg = supabase_config()
     if cfg is None:
         raise RuntimeError("supabase_not_configured")
@@ -160,7 +167,8 @@ def _sb_request(method: str, path_query: str, body: Any = None, timeout: float =
     data = None
     if body is not None:
         data = json.dumps(body).encode("utf-8")
-        headers["Prefer"] = "return=minimal"
+        if prefer_minimal:
+            headers["Prefer"] = "return=minimal"
     req = urllib.request.Request(f"{url}/rest/v1/{path_query}", data=data, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
@@ -168,11 +176,19 @@ def _sb_request(method: str, path_query: str, body: Any = None, timeout: float =
 
 
 def supabase_ping() -> dict[str, Any]:
-    """Connectivity self-test used by /api/v1/telemetry/status (never returns secrets)."""
+    """Connectivity self-test used by /api/v1/telemetry/status (returns counts only, never secrets)."""
     if supabase_config() is None:
-        return {"configured": False, "reachable": False, "detail": "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set"}
+        return {"configured": False, "reachable": False, "detail": "SUPABASE_URL / SUPABASE_API_KEY not set"}
     try:
-        _sb_request("GET", "marketflow_telemetry?select=id&limit=1")
+        data = _sb_request("POST", "rpc/telemetry_health", {}, timeout=3.5, prefer_minimal=False)
+        if isinstance(data, dict) and data.get("ok"):
+            return {
+                "configured": True,
+                "reachable": True,
+                "detail": "ok",
+                "telemetry_rows": int(data.get("telemetry_rows", 0)),
+                "customers": int(data.get("customers", 0)),
+            }
         return {"configured": True, "reachable": True, "detail": "ok"}
     except urllib.error.HTTPError as exc:
         try:
@@ -184,18 +200,27 @@ def supabase_ping() -> dict[str, Any]:
         return {"configured": True, "reachable": False, "detail": f"{type(exc).__name__}"}
 
 
-def fetch_central_events(limit: int = 2000) -> tuple[list[dict[str, Any]], str | None]:
+def fetch_central_export(admin_key: str | None = None, limit: int = 1000) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str | None]:
     if supabase_config() is None:
-        return [], None
+        return [], [], None
     try:
-        rows = _sb_request(
-            "GET",
-            f"marketflow_telemetry?select=id,kind,payload,recorded_at&order=recorded_at.desc&limit={int(limit)}",
+        key_to_use = admin_key or os.environ.get("MARKETFLOW_ADMIN_KEY") or ""
+        data = _sb_request(
+            "POST",
+            "rpc/admin_export_telemetry",
+            {"p_admin_key": key_to_use, "p_limit": int(limit)},
             timeout=6.0,
+            prefer_minimal=False,
         )
-        return (rows if isinstance(rows, list) else []), None
+        if isinstance(data, dict):
+            return (
+                data.get("telemetry") if isinstance(data.get("telemetry"), list) else [],
+                data.get("customers") if isinstance(data.get("customers"), list) else [],
+                None,
+            )
+        return [], [], None
     except Exception as exc:  # noqa: BLE001
-        return [], f"{type(exc).__name__}: {exc}"
+        return [], [], f"{type(exc).__name__}: {exc}"
 
 
 class MarketFlowStore:
@@ -255,17 +280,18 @@ class MarketFlowStore:
                 self.simulation_runs = self.simulation_runs[-100:]
         _persist_telemetry_line("simulation_run", run_summary)
 
-    def export_snapshot(self) -> dict[str, Any]:
-        central_events, central_error = fetch_central_events()
+    def export_snapshot(self, admin_key: str | None = None) -> dict[str, Any]:
+        central_events, customers, central_error = fetch_central_export(admin_key=admin_key)
         with self._lock:
             return {
+                "central_customers": customers,
                 "central_events": central_events,
                 "central_error": central_error,
                 "client_events": list(self.client_events),
                 "exported_at": datetime.now(timezone.utc).isoformat(),
                 "storage_mode": (
-                    "supabase_rest"
-                    if os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+                    "supabase_central"
+                    if supabase_config() is not None
                     else ("ephemeral_serverless_memory" if os.environ.get("VERCEL") else "local_memory_plus_jsonl")
                 ),
                 "counts": {

@@ -8,6 +8,7 @@ class MatchRequest(BaseModel):
     session_id: str | None = Field(default=None, max_length=100)
     session_token: str | None = Field(default=None, max_length=8000)
     visitor_id: str | None = Field(default=None, max_length=64)
+    user_email: str | None = Field(default=None, max_length=160)
     reset_session: bool = False
     weights: dict[str, float] | None = None
 
@@ -62,6 +63,7 @@ class FeedbackRequest(BaseModel):
     action: Literal["accepted", "rejected", "quoted"]
     notes: str | None = Field(default=None, max_length=500)
     visitor_id: str | None = Field(default=None, max_length=64)
+    user_email: str | None = Field(default=None, max_length=160)
 
 
 class FeedbackResponse(BaseModel):

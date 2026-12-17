@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SimulatedProxyBadge } from "@/components/SimulatedProxyBadge";
 import { apiFetch } from "@/lib/api";
+import { getStoredUser } from "@/lib/auth";
 import { getVisitorId } from "@/lib/telemetry";
 import type { CatalogSupplier, MatchResponse } from "@/lib/types";
 
@@ -72,6 +73,7 @@ export default function ProcurementPage() {
           session_token: forceReset ? null : sessionToken,
           reset_session: forceReset,
           visitor_id: getVisitorId(),
+          user_email: getStoredUser()?.email ?? null,
           weights: customWeights,
         }),
       });
@@ -104,6 +106,7 @@ export default function ProcurementPage() {
           supplier_id: supplierId,
           action,
           visitor_id: getVisitorId(),
+          user_email: getStoredUser()?.email ?? null,
         }),
       });
       setFeedbackLog((prev) => ({ ...prev, [supplierId]: action }));
