@@ -166,9 +166,24 @@ def test_telemetry_export_captures_searches_and_feedback():
         "/api/v1/procurement/feedback",
         json={"session_id": m["session_id"], "supplier_id": "S1", "action": "quoted"},
     )
-    exp = client.get("/api/v1/procurement/telemetry/export")
+    client.post("/api/v1/telemetry/event", json={"visitor_id": "visitor-abc123", "event": "page_view", "path": "/procurement"})
+    status = client.get("/api/v1/telemetry/status").json()
+    assert status["counts"]["client_events"] == 1
+    assert status["supabase"]["configured"] is False
+    exp = client.get("/api/v1/telemetry/export")
     assert exp.status_code == 200
     body = exp.json()
     assert body["counts"]["match_events"] >= 1
     assert body["counts"]["feedback"] >= 1
     assert body["match_events"][-1]["query_text"] == "Need 500 kg food-grade PP granules in Mumbai"
+
+
+def test_export_requires_admin_key_when_configured_and_fails_closed_on_vercel(monkeypatch):
+    monkeypatch.setenv("MARKETFLOW_ADMIN_KEY", "s3cret-admin")
+    assert client.get("/api/v1/telemetry/export").status_code == 401
+    assert client.get("/api/v1/telemetry/export", headers={"x-admin-key": "wrong"}).status_code == 401
+    assert client.get("/api/v1/telemetry/export", headers={"x-admin-key": "s3cret-admin"}).status_code == 200
+
+    monkeypatch.delenv("MARKETFLOW_ADMIN_KEY")
+    monkeypatch.setenv("VERCEL", "1")
+    assert client.get("/api/v1/telemetry/export").status_code == 503

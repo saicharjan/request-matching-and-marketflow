@@ -98,6 +98,7 @@ class MatchEventRecord:
     avg_price_competitiveness: float | None
     query_text: str = ""
     diagnostic: str | None = None
+    visitor_id: str | None = None
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -107,6 +108,7 @@ class FeedbackRecord:
     supplier_id: str
     action: str  # accepted | rejected | quoted
     notes: str | None = None
+    visitor_id: str | None = None
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -134,25 +136,66 @@ def _persist_telemetry_line(kind: str, payload: dict[str, Any]) -> None:
         except OSError:
             pass
 
-    sb_url = os.environ.get("SUPABASE_URL")
-    sb_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-    if sb_url and sb_key and not os.environ.get("PYTEST_CURRENT_TEST"):
+    if supabase_config() is not None and not os.environ.get("PYTEST_CURRENT_TEST"):
         try:
-            endpoint = f"{sb_url.rstrip('/')}/rest/v1/marketflow_telemetry"
-            req = urllib.request.Request(
-                endpoint,
-                data=json.dumps({"kind": kind, "payload": payload}).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json",
-                    "apikey": sb_key,
-                    "Authorization": f"Bearer {sb_key}",
-                    "Prefer": "return=minimal",
-                },
-                method="POST",
-            )
-            urllib.request.urlopen(req, timeout=2.0).close()
-        except (urllib.error.URLError, TimeoutError, ValueError):
+            _sb_request("POST", "marketflow_telemetry", {"kind": kind, "payload": payload}, timeout=2.5)
+        except Exception:  # noqa: BLE001 - telemetry must never break user requests
             pass
+
+
+def supabase_config() -> tuple[str, str] | None:
+    url = (os.environ.get("SUPABASE_URL") or "").strip()
+    key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    if url and key:
+        return url.rstrip("/"), key
+    return None
+
+
+def _sb_request(method: str, path_query: str, body: Any = None, timeout: float = 3.0) -> Any:
+    cfg = supabase_config()
+    if cfg is None:
+        raise RuntimeError("supabase_not_configured")
+    url, key = cfg
+    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Prefer"] = "return=minimal"
+    req = urllib.request.Request(f"{url}/rest/v1/{path_query}", data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+    return json.loads(raw) if raw else None
+
+
+def supabase_ping() -> dict[str, Any]:
+    """Connectivity self-test used by /api/v1/telemetry/status (never returns secrets)."""
+    if supabase_config() is None:
+        return {"configured": False, "reachable": False, "detail": "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set"}
+    try:
+        _sb_request("GET", "marketflow_telemetry?select=id&limit=1")
+        return {"configured": True, "reachable": True, "detail": "ok"}
+    except urllib.error.HTTPError as exc:
+        try:
+            snippet = exc.read().decode("utf-8")[:160]
+        except Exception:  # noqa: BLE001
+            snippet = ""
+        return {"configured": True, "reachable": False, "detail": f"HTTP {exc.code} {snippet}".strip()}
+    except Exception as exc:  # noqa: BLE001
+        return {"configured": True, "reachable": False, "detail": f"{type(exc).__name__}"}
+
+
+def fetch_central_events(limit: int = 2000) -> tuple[list[dict[str, Any]], str | None]:
+    if supabase_config() is None:
+        return [], None
+    try:
+        rows = _sb_request(
+            "GET",
+            f"marketflow_telemetry?select=id,kind,payload,recorded_at&order=recorded_at.desc&limit={int(limit)}",
+            timeout=6.0,
+        )
+        return (rows if isinstance(rows, list) else []), None
+    except Exception as exc:  # noqa: BLE001
+        return [], f"{type(exc).__name__}: {exc}"
 
 
 class MarketFlowStore:
@@ -164,6 +207,14 @@ class MarketFlowStore:
         self.match_events: list[MatchEventRecord] = []
         self.feedback: list[FeedbackRecord] = []
         self.simulation_runs: list[dict[str, Any]] = []
+        self.client_events: list[dict[str, Any]] = []
+
+    def record_client_event(self, event: dict[str, Any]) -> None:
+        with self._lock:
+            self.client_events.append(event)
+            if len(self.client_events) > 500:
+                self.client_events = self.client_events[-500:]
+        _persist_telemetry_line("client_event", event)
 
     def get_or_create_session(
         self,
@@ -205,8 +256,12 @@ class MarketFlowStore:
         _persist_telemetry_line("simulation_run", run_summary)
 
     def export_snapshot(self) -> dict[str, Any]:
+        central_events, central_error = fetch_central_events()
         with self._lock:
             return {
+                "central_events": central_events,
+                "central_error": central_error,
+                "client_events": list(self.client_events),
                 "exported_at": datetime.now(timezone.utc).isoformat(),
                 "storage_mode": (
                     "supabase_rest"
@@ -218,6 +273,7 @@ class MarketFlowStore:
                     "match_events": len(self.match_events),
                     "feedback": len(self.feedback),
                     "simulation_runs": len(self.simulation_runs),
+                    "client_events": len(self.client_events),
                 },
                 "sessions": [
                     {
@@ -243,6 +299,7 @@ class MarketFlowStore:
             self.match_events.clear()
             self.feedback.clear()
             self.simulation_runs.clear()
+            self.client_events.clear()
 
 
 STORE = MarketFlowStore()

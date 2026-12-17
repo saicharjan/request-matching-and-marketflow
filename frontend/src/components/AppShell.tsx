@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { trackEvent } from "@/lib/telemetry";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview" },
@@ -15,6 +16,10 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+
+  useEffect(() => {
+    trackEvent("page_view", pathname);
+  }, [pathname]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F5F0] text-[#121316]">

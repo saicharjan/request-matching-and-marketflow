@@ -64,7 +64,7 @@ def match_buyers(body: MatchRequest) -> MatchResponse:
                 matched_ids=[],
                 top_supplier_response_prob=None,
                 avg_price_competitiveness=None,
-                query_text=body.text,
+                query_text=body.text, visitor_id=body.visitor_id,
             )
         )
         return MatchResponse(
@@ -124,7 +124,7 @@ def match_buyers(body: MatchRequest) -> MatchResponse:
                 if matches
                 else None
             ),
-            query_text=body.text,
+            query_text=body.text, visitor_id=body.visitor_id,
             diagnostic=diagnostic,
         )
     )
@@ -148,6 +148,7 @@ def submit_feedback(body: FeedbackRequest) -> FeedbackResponse:
             supplier_id=body.supplier_id,
             action=body.action,
             notes=body.notes,
+            visitor_id=body.visitor_id,
         )
     )
     return FeedbackResponse(recorded=True, total_feedback=len(STORE.feedback))
@@ -196,10 +197,6 @@ def run_procurement_evaluation(body: EvaluateWeightsRequest):
 def get_procurement_analytics():
     return live_procurement_analytics()
 
-
-@router.get("/telemetry/export")
-def export_telemetry():
-    return STORE.export_snapshot()
 
 
 @router.delete("/sessions/{session_id}")

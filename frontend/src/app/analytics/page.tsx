@@ -41,19 +41,17 @@ type RunSummary = {
   metrics: SimulationMetrics;
 };
 
-type TelemetrySnapshot = {
-  exported_at: string;
+type TelemetryStatus = {
   storage_mode: string;
   counts: {
     active_sessions: number;
     match_events: number;
     feedback: number;
     simulation_runs: number;
+    client_events: number;
   };
-  sessions: unknown[];
-  match_events: unknown[];
-  feedback: unknown[];
-  simulation_runs: unknown[];
+  supabase: { configured: boolean; reachable: boolean; detail: string };
+  admin_key_required: boolean;
 };
 
 function mergeRuns(serverRuns: RunSummary[]): RunSummary[] {
@@ -84,7 +82,8 @@ function mergeRuns(serverRuns: RunSummary[]): RunSummary[] {
 export default function AnalyticsPage() {
   const [proc, setProc] = useState<ProcurementAnalytics | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
-  const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryStatus | null>(null);
+  const [adminKey, setAdminKey] = useState("");
   const [localEventsCount, setLocalEventsCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,7 +103,7 @@ export default function AnalyticsPage() {
       const [pRes, rRes, tRes] = await Promise.all([
         apiFetch<ProcurementAnalytics>("/api/v1/procurement/analytics"),
         apiFetch<{ runs: RunSummary[] }>("/api/v1/simulator/runs"),
-        apiFetch<TelemetrySnapshot>("/api/v1/procurement/telemetry/export"),
+        apiFetch<TelemetryStatus>("/api/v1/telemetry/status"),
       ]);
       setProc(pRes);
       setRuns(mergeRuns(rRes.runs));
@@ -115,11 +114,22 @@ export default function AnalyticsPage() {
     }
   }
 
-  function downloadTelemetryJson() {
+  async function downloadTelemetryJson() {
+    setError(null);
+    let serverExport: unknown = null;
+    try {
+      serverExport = await apiFetch<unknown>("/api/v1/telemetry/export", {
+        headers: adminKey ? { "x-admin-key": adminKey } : {},
+      });
+    } catch (err) {
+      setError(
+        `Server export unavailable (${err instanceof Error ? err.message : "unknown"}). Downloaded browser-only data.`
+      );
+    }
     const browserEvents = readBrowserTelemetry();
     const bundle = {
       exported_at: new Date().toISOString(),
-      server_telemetry: telemetry,
+      server_telemetry: serverExport,
       browser_local_telemetry: browserEvents,
       browser_live_runs: runs.filter((r) => r.source === "live"),
     };
@@ -137,7 +147,7 @@ export default function AnalyticsPage() {
     Promise.all([
       apiFetch<ProcurementAnalytics>("/api/v1/procurement/analytics"),
       apiFetch<{ runs: RunSummary[] }>("/api/v1/simulator/runs"),
-      apiFetch<TelemetrySnapshot>("/api/v1/procurement/telemetry/export"),
+      apiFetch<TelemetryStatus>("/api/v1/telemetry/status"),
     ])
       .then(([pRes, rRes, tRes]) => {
         if (!active) return;
@@ -190,18 +200,35 @@ export default function AnalyticsPage() {
 
       {/* Data Collection & Storage Status Strip */}
       {telemetry ? (
-        <div className="mf-panel p-4 flex flex-wrap items-center justify-between gap-4 bg-[#FAF9F5]">
-          <div className="space-y-0.5">
-            <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#121316]">
-              Active Telemetry Store · {telemetry.storage_mode}
+        <div className="mf-panel p-4 space-y-3 bg-[#FAF9F5]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#121316]">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    telemetry.supabase.reachable ? "bg-[#0D7A5F]" : telemetry.supabase.configured ? "bg-[#BE123C]" : "bg-[#C2410C]"
+                  }`}
+                />
+                Storage · {telemetry.storage_mode}
+              </div>
+              <p className="text-xs text-[#5C6068]">
+                Database: {telemetry.supabase.reachable ? "Supabase connected ✓ (all visitors saved centrally)" : `not connected — ${telemetry.supabase.detail}`}
+              </p>
+              <p className="text-xs text-[#5C6068]">
+                This server instance: {telemetry.counts.match_events} searches · {telemetry.counts.feedback} feedback · {telemetry.counts.simulation_runs} runs · {telemetry.counts.client_events} page views · this browser: {localEventsCount} events
+              </p>
             </div>
-            <p className="text-xs text-[#5C6068]">
-              Server buffer: {telemetry.counts.match_events} searches, {telemetry.counts.feedback} buyer feedback actions, {telemetry.counts.simulation_runs} live runs · Browser capture: {localEventsCount} events.
-            </p>
+            <label className="flex items-center gap-2 text-xs text-[#5C6068]">
+              Admin key
+              <input
+                type="password"
+                value={adminKey}
+                onChange={(e) => setAdminKey(e.target.value)}
+                placeholder={telemetry.admin_key_required ? "required for export" : "optional locally"}
+                className="w-44 rounded-md border border-[#C9C4B8] bg-white px-2 py-1.5 font-mono text-xs text-[#121316]"
+              />
+            </label>
           </div>
-          <span className="font-mono text-[11px] text-[#5C6068]">
-            Export combines server + browser logs
-          </span>
         </div>
       ) : null}
 
