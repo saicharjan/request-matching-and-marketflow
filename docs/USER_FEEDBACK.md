@@ -5,7 +5,7 @@
 | Environment | Where Data Lives | Persistence & Access |
 |---|---|---|
 | **Local Development** | 1. `.marketflow_state/telemetry.jsonl` (auto-appended by `store.py`)<br>2. Browser `localStorage` (`marketflow_local_telemetry`) & `sessionStorage` (`marketflow_live_runs`) | Survives backend restarts locally. Open `.marketflow_state/telemetry.jsonl` directly or click **Download Telemetry JSON** on `/analytics`. |
-| **Vercel (Default, No DB)** | 1. Ephemeral in-memory `STORE` per Python serverless instance<br>2. Tester browser `localStorage` + `sessionStorage` | Multi-turn buyer state survives via HMAC-signed `session_token`, and each tester's browser logs searches/feedback/runs. Export anytime via **Download Telemetry JSON** on `/analytics` (or `GET /api/v1/procurement/telemetry/export`). |
+| **Vercel (Default, No DB)** | 1. Ephemeral in-memory `STORE` per Python serverless instance<br>2. Tester browser `localStorage` + `sessionStorage` | Multi-turn buyer state survives via HMAC-signed `session_token`, and each tester's browser logs searches/feedback/runs. Export anytime via **Download Telemetry JSON** on `/analytics` (or `GET /api/v1/telemetry/export` (needs header `x-admin-key`)). |
 | **Vercel + Supabase (Recommended for Public Multi-User Feedback)** | Central Postgres table `marketflow_telemetry` in Supabase (`database/migrations/001_initial_schema.sql`) | Every public user's `match_event`, `feedback`, and `simulation_run` persists centrally via Supabase REST API (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`). View or export as CSV/JSON anytime in Supabase Table Editor. |
 
 ---
@@ -42,3 +42,6 @@
 3. **Bring the Data Back to Improve MarketFlow:**
    - Download the JSON from **Analytics & Data → Download Telemetry JSON** (or export `marketflow_telemetry` CSV/JSON from Supabase).
    - Paste or attach that exported JSON/CSV back into our chat and ask to diagnose & fix the shortcomings—we can turn every failed real-world query into a new test case in `data/procurement/evaluation_cases.jsonl`, tune `extractor.py` / `DEFAULT_WEIGHTS` / `suppliers.csv` / `batch_matcher.py`, and re-verify with `pytest` and `scripts/evaluate.py`.
+
+
+> Setup SQL: run database/supabase_setup.sql in Supabase SQL Editor. Env var names: see .env.example. Page views are tracked anonymously per browser (random visitor id); there is no login system.
