@@ -41,7 +41,7 @@ export default function BackendTestPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6 mf-fade-up">
       <div className="border-b border-[#E3E8EF] pb-4">
-        <h1 className="font-serif text-3xl tracking-tight text-[#0B1120]">
+        <h1 className="font-display text-3xl font-semibold text-[#0B1120]">
           API Service Status
         </h1>
         <p className="mt-1 text-sm text-[#475569]">

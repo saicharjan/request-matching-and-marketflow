@@ -263,7 +263,7 @@ export default function AdminConsolePage() {
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
             Admin Session Verified
           </div>
-          <h1 className="mt-1 font-serif text-3xl tracking-tight text-[#0B1120] sm:text-4xl">
+          <h1 className="mt-1 font-display text-3xl font-semibold text-[#0B1120] sm:text-4xl">
             Owner Telemetry &amp; Customer Console
           </h1>
         </div>

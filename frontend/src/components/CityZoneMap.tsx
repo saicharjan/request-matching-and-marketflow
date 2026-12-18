@@ -1,6 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type maplibregl from "maplibre-gl";
 import type { ZoneInfo, ZoneMetric } from "@/lib/types";
@@ -189,6 +190,7 @@ export function CityZoneMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [basemap, setBasemap] = useState<BasemapMode>("satellite");
+  const [is3D, setIs3D] = useState(true);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [showRoutes, setShowRoutes] = useState(true);
   const [showHubs, setShowHubs] = useState(true);
@@ -204,8 +206,9 @@ export function CityZoneMap({
     const zoneById = new Map(zones.map((z) => [z.id, z]));
     const pickupColor = algorithm === "batched" ? "#38BDF8" : "#FB923C";
 
-    // 1. Hub catchment polygons + hub center labels
+    // 1. Hub catchment polygons + 3D extruded load towers + hub center points
     const hubPolyFeatures: GeoJSON.Feature[] = [];
+    const hubTowerFeatures: GeoJSON.Feature[] = [];
     const hubCenterFeatures: GeoJSON.Feature[] = [];
     for (const z of zones) {
       const m = metricById.get(z.id);
@@ -213,6 +216,11 @@ export function CityZoneMap({
       const isStressed = m ? m.p95_pickup_wait_s > 600 || m.completion_rate < 0.65 : false;
       const fillColor = isSpike ? "#F43F5E" : isStressed ? "#F59E0B" : "#10B981";
       const radiusKm = z.radius_km ?? 3.2;
+      const towerHeight = m
+        ? Math.min(2800, Math.max(550, Math.round(m.p95_pickup_wait_s * 2.4 + (isSpike ? 600 : 0))))
+        : isSpike
+        ? 1950
+        : 850;
 
       hubPolyFeatures.push({
         type: "Feature",
@@ -225,6 +233,20 @@ export function CityZoneMap({
         geometry: {
           type: "Polygon",
           coordinates: [createGeoCircle(z.lon, z.lat, radiusKm)],
+        },
+      });
+
+      hubTowerFeatures.push({
+        type: "Feature",
+        properties: {
+          id: z.id,
+          name: z.name,
+          fillColor,
+          height: towerHeight,
+        },
+        geometry: {
+          type: "Polygon",
+          coordinates: [createGeoCircle(z.lon, z.lat, 0.58, 24)],
         },
       });
 
@@ -395,6 +417,7 @@ export function CityZoneMap({
 
     return {
       hubPolys: { type: "FeatureCollection", features: hubPolyFeatures } as GeoJSON.FeatureCollection,
+      hubTowers: { type: "FeatureCollection", features: hubTowerFeatures } as GeoJSON.FeatureCollection,
       hubCenters: { type: "FeatureCollection", features: hubCenterFeatures } as GeoJSON.FeatureCollection,
       corridors: { type: "FeatureCollection", features: corridorFeatures } as GeoJSON.FeatureCollection,
       routes: { type: "FeatureCollection", features: routeFeatures } as GeoJSON.FeatureCollection,
@@ -430,6 +453,7 @@ export function CityZoneMap({
 
     addOrUpdateSource("mf-corridors", d.corridors);
     addOrUpdateSource("mf-hub-polys", d.hubPolys);
+    addOrUpdateSource("mf-hub-towers", d.hubTowers);
     addOrUpdateSource("mf-routes", d.routes);
     addOrUpdateSource("mf-waiting", d.waiting);
     addOrUpdateSource("mf-fleet", d.fleet);
@@ -473,6 +497,21 @@ export function CityZoneMap({
           "line-color": ["get", "fillColor"],
           "line-width": ["case", ["==", ["get", "isSelected"], 1], 2.5, 1.4],
           "line-opacity": 0.82,
+        },
+      });
+    }
+
+    if (!map.getLayer("mf-hub-extrusion")) {
+      map.addLayer({
+        id: "mf-hub-extrusion",
+        type: "fill-extrusion",
+        source: "mf-hub-towers",
+        layout: { visibility: vis.showHubs ? "visible" : "none" },
+        paint: {
+          "fill-extrusion-color": ["get", "fillColor"],
+          "fill-extrusion-height": ["get", "height"],
+          "fill-extrusion-base": 0,
+          "fill-extrusion-opacity": 0.42,
         },
       });
     }
@@ -555,12 +594,14 @@ export function CityZoneMap({
         style: buildBasemapStyle("satellite"),
         center: NCR_CENTER,
         zoom: NCR_DEFAULT_ZOOM,
+        pitch: 46,
+        bearing: -12,
         minZoom: 8.5,
         maxZoom: 16.5,
         attributionControl: false,
       });
 
-      mapInstance.addControl(new ml.NavigationControl({ showCompass: false }), "bottom-right");
+      mapInstance.addControl(new ml.NavigationControl({ showCompass: true }), "bottom-right");
       mapInstance.addControl(
         new ml.AttributionControl({ compact: true }),
         "bottom-left"
@@ -573,6 +614,10 @@ export function CityZoneMap({
       });
 
       mapInstance.on("click", "mf-hub-fill", (e) => {
+        const zid = e.features?.[0]?.properties?.id as string | undefined;
+        if (zid) setSelectedZoneId(zid);
+      });
+      mapInstance.on("click", "mf-hub-extrusion", (e) => {
         const zid = e.features?.[0]?.properties?.id as string | undefined;
         if (zid) setSelectedZoneId(zid);
       });
@@ -625,6 +670,7 @@ export function CityZoneMap({
     };
     setSrc("mf-corridors", geoData.corridors);
     setSrc("mf-hub-polys", geoData.hubPolys);
+    setSrc("mf-hub-towers", geoData.hubTowers);
     setSrc("mf-hub-centers", geoData.hubCenters);
     setSrc("mf-routes", geoData.routes);
     setSrc("mf-fleet", geoData.fleet);
@@ -643,21 +689,44 @@ export function CityZoneMap({
     setVis("mf-routes-line", showRoutes);
     setVis("mf-hub-fill", showHubs);
     setVis("mf-hub-outline", showHubs);
+    setVis("mf-hub-extrusion", showHubs);
     setVis("mf-hub-pins", showHubs);
     setVis("mf-corridors-line", showHubs);
     setVis("mf-fleet-dots", showFleet);
     setVis("mf-waiting-dots", showFleet);
   }, [showRoutes, showHubs, showFleet, mapReady]);
 
+  function toggle3D() {
+    const next = !is3D;
+    setIs3D(next);
+    mapRef.current?.easeTo({
+      pitch: next ? 46 : 0,
+      bearing: next ? -12 : 0,
+      duration: 650,
+    });
+  }
+
   function focusHub(z: ZoneInfo | null) {
     const map = mapRef.current;
     if (!z) {
       setSelectedZoneId(null);
-      map?.flyTo({ center: NCR_CENTER, zoom: NCR_DEFAULT_ZOOM, duration: 700 });
+      map?.flyTo({
+        center: NCR_CENTER,
+        zoom: NCR_DEFAULT_ZOOM,
+        pitch: is3D ? 46 : 0,
+        bearing: is3D ? -12 : 0,
+        duration: 850,
+      });
       return;
     }
     setSelectedZoneId(z.id);
-    map?.flyTo({ center: [z.lon, z.lat], zoom: 12.1, duration: 750 });
+    map?.flyTo({
+      center: [z.lon, z.lat],
+      zoom: 12.2,
+      pitch: is3D ? 52 : 0,
+      bearing: is3D ? -18 : 0,
+      duration: 900,
+    });
   }
 
   const selectedZone = zones.find((z) => z.id === selectedZoneId) ?? null;
@@ -669,23 +738,37 @@ export function CityZoneMap({
       {/* Real Satellite / Vector Interactive Canvas */}
       <div ref={containerRef} className={`w-full ${heightClass}`} />
 
-      {/* Top Left: Basemap Switcher + Layer Controls */}
+      {/* Top Left: Basemap Switcher + 3D Tilt + Layer Controls */}
       <div className="pointer-events-none absolute left-3 top-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto inline-flex items-center rounded-lg border border-white/15 bg-[#0B1120]/85 p-0.5 text-[11px] font-medium text-slate-200 backdrop-blur-md">
-          {(["satellite", "dark", "street"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setBasemap(m)}
-              className={`rounded-md px-2.5 py-1 capitalize transition ${
-                basemap === m
-                  ? "bg-white text-[#0B1120] font-semibold"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              {m}
-            </button>
-          ))}
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <div className="inline-flex items-center rounded-lg border border-white/15 bg-[#0B1120]/85 p-0.5 text-[11px] font-medium text-slate-200 backdrop-blur-md">
+            {(["satellite", "dark", "street"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setBasemap(m)}
+                className={`rounded-md px-2.5 py-1 capitalize transition ${
+                  basemap === m
+                    ? "bg-white text-[#0B1120] font-semibold"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={toggle3D}
+            className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-semibold backdrop-blur-md transition ${
+              is3D
+                ? "border-blue-400/50 bg-blue-600/85 text-white"
+                : "border-white/15 bg-[#0B1120]/85 text-slate-300 hover:text-white"
+            }`}
+            title="Toggle 3D perspective & hub extrusion"
+          >
+            {is3D ? "3D Tilt" : "2D Flat"}
+          </button>
         </div>
 
         <div className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1120]/85 px-2 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-md">
@@ -759,52 +842,61 @@ export function CityZoneMap({
       ) : null}
 
       {/* Selected Hub Inspector Drawer */}
-      {selectedZone ? (
-        <div className="pointer-events-auto absolute left-3 top-14 z-10 w-64 rounded-xl border border-white/15 bg-[#0B1120]/92 p-3.5 text-xs text-slate-100 shadow-lg backdrop-blur-md">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                {selectedZone.id} · {selectedZone.lat.toFixed(3)}°N, {selectedZone.lon.toFixed(3)}°E
+      <AnimatePresence>
+        {selectedZone ? (
+          <motion.div
+            key={selectedZone.id}
+            initial={{ opacity: 0, x: -16, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -12, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+            className="pointer-events-auto absolute left-3 top-14 z-10 w-64 rounded-xl border border-white/15 bg-[#0B1120]/92 p-3.5 text-xs text-slate-100 shadow-lg backdrop-blur-md"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                  {selectedZone.id} · {selectedZone.lat.toFixed(3)}°N, {selectedZone.lon.toFixed(3)}°E
+                </div>
+                <div className="mt-0.5 text-sm font-semibold text-white">
+                  {selectedZone.name}
+                </div>
               </div>
-              <div className="mt-0.5 text-sm font-semibold text-white">
-                {selectedZone.name}
-              </div>
+              <button
+                type="button"
+                onClick={() => focusHub(null)}
+                className="rounded px-1.5 py-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                aria-label="Close hub inspector"
+              >
+                ×
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => focusHub(null)}
-              className="rounded px-1.5 py-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
-              aria-label="Close hub inspector"
-            >
-              ×
-            </button>
-          </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-            {selectedZone.label}
-          </p>
-          <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[11px] text-slate-300">
-            <span>Catchment {selectedZone.radius_km ?? 3} km</span>
-            <span>Congestion {selectedZone.congestion_factor}×</span>
-          </div>
-          {selectedMetric ? (
-            <div className="mt-2 space-y-1 border-t border-white/10 pt-2 font-mono text-[11px]">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Completed</span>
-                <span className="text-emerald-400">
-                  {selectedMetric.completed}/{selectedMetric.requests} (
-                  {(selectedMetric.completion_rate * 100).toFixed(0)}%)
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Avg / p95 Wait</span>
-                <span className="text-amber-300">
-                  {Math.round(selectedMetric.avg_pickup_wait_s)}s / {Math.round(selectedMetric.p95_pickup_wait_s)}s
-                </span>
-              </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+              {selectedZone.label}
+            </p>
+            <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[11px] text-slate-300">
+              <span>Catchment {selectedZone.radius_km ?? 3} km</span>
+              <span>Congestion {selectedZone.congestion_factor}×</span>
             </div>
-          ) : null}
-        </div>
-      ) : null}
+            {selectedMetric ? (
+              <div className="mt-2 space-y-1 border-t border-white/10 pt-2 font-mono text-[11px]">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Completed</span>
+                  <span className="text-emerald-400">
+                    {selectedMetric.completed}/{selectedMetric.requests} (
+                    {(selectedMetric.completion_rate * 100).toFixed(0)}%)
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Avg / p95 Wait</span>
+                  <span className="text-amber-300">
+                    {Math.round(selectedMetric.avg_pickup_wait_s)}s / {Math.round(selectedMetric.p95_pickup_wait_s)}s
+                  </span>
+                </div>
+              </div>
+            ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Minimal Floating Legend (top-right under layer pills) */}
       <div className="pointer-events-none absolute right-3 top-14 z-10 hidden sm:flex flex-col gap-1 rounded-lg border border-white/15 bg-[#0B1120]/82 px-2.5 py-2 text-[10px] font-mono text-slate-200 backdrop-blur-md">

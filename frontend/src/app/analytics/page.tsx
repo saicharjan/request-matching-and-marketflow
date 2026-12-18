@@ -117,7 +117,7 @@ export default function AnalyticsPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E3E8EF] pb-4">
         <div>
-          <h1 className="font-serif text-3xl tracking-tight text-[#0B1120] sm:text-4xl">
+          <h1 className="font-display text-3xl font-semibold text-[#0B1120] sm:text-4xl">
             Marketplace Performance Benchmarks
           </h1>
           <p className="mt-1 text-sm text-[#475569]">

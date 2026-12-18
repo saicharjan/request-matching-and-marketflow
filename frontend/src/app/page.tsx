@@ -1,8 +1,11 @@
 "use client";
 
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CityZoneMap } from "@/components/CityZoneMap";
+import { ScrollReveal } from "@/components/MotionPrimitives";
+import { NcrFlow3D } from "@/components/NcrFlow3D";
 import { apiFetch } from "@/lib/api";
 import type { SimulationRunResponse, ZoneInfo } from "@/lib/types";
 
@@ -20,7 +23,7 @@ const PRINCIPLES = [
   {
     num: "03",
     heading: "The closest vehicle is not always the best match",
-    body: "During a Connaught Place or Okhla surge, greedy nearest-driver assignment strands nearby orders into long cross-corridor pickups. Holding requests for an 8-second Kuhn-Munkres bipartite batch cuts p95 tail wait by over 3.5 minutes on the same fleet.",
+    body: "During a Connaught Place or Okhla surge, greedy nearest-driver assignment strands nearby orders into long cross-corridor pickups. Holding requests for an 8-second Kuhn-Munkres bipartite batch cuts p95 tail wait by over 4 minutes on the same fleet.",
   },
   {
     num: "04",
@@ -63,44 +66,94 @@ export default function OverviewPage() {
   }
 
   return (
-    <div className="space-y-16 pb-8">
-      {/* Editorial Masthead — Pure typography, zero boxed cards */}
-      <section className="grid gap-8 pt-2 lg:grid-cols-12 lg:items-end mf-fade-up">
-        <div className="space-y-5 lg:col-span-8">
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#64748B]">
-            Delhi NCR · Procurement &amp; Dispatch Intelligence
+    <div className="space-y-20 pb-12">
+      {/* Hero: Architectural Space Grotesk Typography + Interactive 3D WebGL Lattice */}
+      <section className="grid gap-10 pt-4 lg:grid-cols-12 lg:items-center">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-6 lg:col-span-6"
+        >
+          <p className="font-mono text-xs text-[#64748B]">
+            Delhi NCR · Industrial Procurement &amp; Dispatch Workbench
           </p>
-          <h1 className="font-serif text-[44px] leading-[1.04] tracking-tight text-[#0B1120] sm:text-[58px]">
-            Qualify messy demand.{" "}
-            <span className="italic text-[#2563EB]">Allocate scarce supply.</span>
-          </h1>
-          <p className="max-w-[60ch] text-[16px] leading-[1.65] text-[#475569]">
-            MarketFlow studies two distinct marketplace matching problems across Delhi NCR&apos;s
-            six industrial hubs — Rohini, Connaught Place, Noida Sec-62, Mayapuri, Udyog Vihar,
-            and Okhla — inside one modular platform: asynchronous B2B supplier discovery and
-            real-time batched fleet dispatch.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
-          <Link
-            href="/procurement"
-            className="mf-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold"
-          >
-            B2B RFQ Matcher
-            <span aria-hidden="true">→</span>
-          </Link>
-          <Link
-            href="/dispatch"
-            className="mf-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold"
-          >
-            NCR Dispatch Sim
-          </Link>
-        </div>
+          <h1 className="font-display text-[42px] font-semibold leading-[1.03] text-[#0B1120] sm:text-[56px]">
+            Qualify messy demand.{" "}
+            <span className="text-[#2563EB]">Allocate scarce supply.</span>
+          </h1>
+
+          <p className="max-w-[54ch] text-[16px] leading-[1.68] text-[#475569]">
+            MarketFlow models two separate two-sided matching engines across Delhi NCR&apos;s six
+            industrial hubs — Rohini, Connaught Place, Noida Sec-62, Mayapuri, Udyog Vihar, and
+            Okhla — pairing multilingual B2B supplier discovery with real-time Kuhn-Munkres batched
+            dispatch.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+              <Link
+                href="/procurement"
+                className="mf-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold"
+              >
+                B2B RFQ Matcher
+                <span aria-hidden="true">→</span>
+              </Link>
+            </motion.div>
+            <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+              <Link
+                href="/dispatch"
+                className="mf-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold"
+              >
+                NCR Dispatch Sim
+              </Link>
+            </motion.div>
+            <Link
+              href="/experiments"
+              className="px-2 py-2 text-sm font-medium text-[#475569] transition hover:text-[#2563EB]"
+            >
+              A/B Lab →
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#E3E8EF] pt-5 font-mono text-xs text-[#475569]">
+            <span>
+              <strong className="font-semibold text-[#0B1120]">100%</strong> slot accuracy (25 NCR
+              cases)
+            </span>
+            <span className="text-[#CBD5E1]">·</span>
+            <span>
+              <strong className="font-semibold text-[#059669]">-247.9s</strong> p95 surge wait
+            </span>
+            <span className="text-[#CBD5E1]">·</span>
+            <span>
+              <strong className="font-semibold text-[#2563EB]">15.7ms</strong> NLU p95
+            </span>
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.97, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+          className="lg:col-span-6"
+        >
+          <NcrFlow3D />
+        </motion.div>
       </section>
 
-      {/* Live Satellite Delhi NCR Map Canvas */}
-      <section className="space-y-3 mf-fade-up mf-stagger-2">
+      {/* Live 3D Satellite Delhi NCR Map Canvas */}
+      <ScrollReveal className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="font-display text-2xl font-semibold text-[#0B1120]">
+            Delhi NCR 3D Satellite Corridor View
+          </h2>
+          <span className="font-mono text-xs text-[#64748B]">
+            Real Esri imagery · Click any hub to fly in
+          </span>
+        </div>
+
         <CityZoneMap
           zones={previewRun?.zones ?? zones}
           zoneMetrics={previewRun?.metrics.zone_metrics ?? []}
@@ -109,7 +162,7 @@ export default function OverviewPage() {
           requests={previewRun?.requests_sample ?? []}
           algorithm={previewRun?.algorithm ?? "batched"}
           spikeZone="Z2"
-          heightClass="h-[460px] sm:h-[540px]"
+          heightClass="h-[460px] sm:h-[560px]"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3E8EF] pb-4 text-xs text-[#475569]">
@@ -131,8 +184,8 @@ export default function OverviewPage() {
               </>
             ) : (
               <>
-                Real satellite imagery of Delhi NCR&apos;s six industrial catchments. Click any hub
-                to inspect or overlay a live 60-minute surge dispatch directly on the map.
+                Six real Delhi NCR industrial catchments with extruded 3D load towers. Overlay a
+                60-minute surge directly on the satellite map below.
               </>
             )}
           </p>
@@ -156,124 +209,100 @@ export default function OverviewPage() {
             </button>
           </div>
         </div>
-      </section>
+      </ScrollReveal>
 
-      {/* Two Engines — Clean Horizontal Typographic Lines (Zero Boxes) */}
-      <section className="space-y-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#64748B]">
-          Two Separate Matching Engines
-        </p>
+      {/* Two Engines — Horizontal Typographic Lines, Zero Boxes */}
+      <ScrollReveal className="space-y-3">
+        <p className="font-mono text-xs text-[#64748B]">Platform Architecture</p>
 
         <div className="divide-y divide-[#E3E8EF] border-t border-b border-[#E3E8EF]">
-          <div className="grid gap-4 py-7 lg:grid-cols-12 lg:items-baseline">
-            <div className="font-mono text-xs text-[#64748B] lg:col-span-1">01</div>
-            <div className="lg:col-span-4">
-              <h2 className="font-serif text-2xl tracking-tight text-[#0B1120]">
-                Buyer &amp; Supplier Intelligence
-              </h2>
-              <p className="mt-1 font-mono text-[11px] text-[#059669]">
-                100% slot extraction · 100% Recall@5 · 15.7 ms p95
-              </p>
-            </div>
-            <p className="text-sm leading-relaxed text-[#475569] lg:col-span-5">
-              Parses noisy English, Hindi, and Hinglish industrial RFQs with unit conversion and
-              negation handling, asks targeted clarifications when fields are missing, filters
-              strictly on MOQ and NCR serviceability, and ranks eligible suppliers across seven
-              tunable weights.
-            </p>
-            <div className="lg:col-span-2 lg:text-right">
-              <Link
-                href="/procurement"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] hover:underline"
-              >
-                Open module →
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid gap-4 py-7 lg:grid-cols-12 lg:items-baseline">
-            <div className="font-mono text-xs text-[#64748B] lg:col-span-1">02</div>
-            <div className="lg:col-span-4">
-              <h2 className="font-serif text-2xl tracking-tight text-[#0B1120]">
-                Real-Time NCR Dispatch Simulator
-              </h2>
-              <p className="mt-1 font-mono text-[11px] text-[#2563EB]">
-                -235s p95 surge wait · 6 NCR hubs · 7 scenarios
-              </p>
-            </div>
-            <p className="text-sm leading-relaxed text-[#475569] lg:col-span-5">
-              Discrete-event Python heapq simulation across Delhi NCR&apos;s real coordinates.
-              Compares greedy nearest-partner dispatch against 8-second batched Kuhn-Munkres
-              bipartite matching on identical seeds, including driver rejections, cancellations, and
-              deficit repositioning bonuses.
-            </p>
-            <div className="lg:col-span-2 lg:text-right">
-              <Link
-                href="/dispatch"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] hover:underline"
-              >
-                Open module →
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid gap-4 py-7 lg:grid-cols-12 lg:items-baseline">
-            <div className="font-mono text-xs text-[#64748B] lg:col-span-1">03</div>
-            <div className="lg:col-span-4">
-              <h2 className="font-serif text-2xl tracking-tight text-[#0B1120]">
-                Paired-Seed A/B Lab &amp; Benchmarks
-              </h2>
-              <p className="mt-1 font-mono text-[11px] text-[#64748B]">
-                25 adversarial RFQ profiles · Multi-seed variance
-              </p>
-            </div>
-            <p className="text-sm leading-relaxed text-[#475569] lg:col-span-5">
-              Runs both dispatch algorithms on identical random arrival streams across multiple
-              seeds so gains reflect allocation quality rather than random luck, alongside the
-              25-case multilingual procurement evaluation suite.
-            </p>
-            <div className="lg:col-span-2 lg:text-right">
-              <Link
-                href="/experiments"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] hover:underline"
-              >
-                Open A/B lab →
-              </Link>
-            </div>
-          </div>
+          {[
+            {
+              num: "01",
+              title: "Buyer & Supplier Intelligence",
+              meta: "100% slot extraction · 100% Recall@5 · 15.7 ms p95",
+              metaColor: "text-[#059669]",
+              desc: "Parses noisy English, Hindi, and Hinglish industrial RFQs with unit conversion and negation handling, asks targeted clarifications when fields are missing, filters strictly on MOQ and NCR serviceability, and ranks eligible suppliers across seven tunable weights.",
+              href: "/procurement",
+              cta: "Open RFQ matcher →",
+            },
+            {
+              num: "02",
+              title: "Real-Time NCR Dispatch Simulator",
+              meta: "-247.9s p95 surge wait · 6 NCR hubs · 7 scenarios",
+              metaColor: "text-[#2563EB]",
+              desc: "Discrete-event Python heapq simulation across Delhi NCR's real coordinates. Compares greedy nearest-partner dispatch against 8-second batched Kuhn-Munkres bipartite matching on identical seeds, including driver rejections, cancellations, and physical deficit repositioning.",
+              href: "/dispatch",
+              cta: "Open dispatch map →",
+            },
+            {
+              num: "03",
+              title: "Paired-Seed A/B Lab & Benchmarks",
+              meta: "25 adversarial RFQ profiles · Multi-seed variance",
+              metaColor: "text-[#64748B]",
+              desc: "Runs both dispatch algorithms on identical random arrival streams across multiple seeds so gains reflect allocation quality rather than random luck, alongside the 25-case multilingual procurement evaluation suite.",
+              href: "/experiments",
+              cta: "Open A/B lab →",
+            },
+          ].map((row) => (
+            <motion.div
+              key={row.num}
+              whileHover={{ x: 6 }}
+              transition={{ type: "spring", stiffness: 400, damping: 32 }}
+              className="grid gap-4 py-7 lg:grid-cols-12 lg:items-baseline"
+            >
+              <div className="font-mono text-xs text-[#64748B] lg:col-span-1">{row.num}</div>
+              <div className="lg:col-span-4">
+                <h2 className="font-display text-2xl font-semibold text-[#0B1120]">{row.title}</h2>
+                <p className={`mt-1 font-mono text-[11px] ${row.metaColor}`}>{row.meta}</p>
+              </div>
+              <p className="text-sm leading-relaxed text-[#475569] lg:col-span-5">{row.desc}</p>
+              <div className="lg:col-span-2 lg:text-right">
+                <Link
+                  href={row.href}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] hover:underline"
+                >
+                  {row.cta}
+                </Link>
+              </div>
+            </motion.div>
+          ))}
         </div>
-      </section>
+      </ScrollReveal>
 
-      {/* Marketplace Principles — Stacked Text Lines, No Cards */}
-      <section className="grid gap-8 lg:grid-cols-12">
+      {/* Marketplace Principles — Stacked Text Lines, Zero Cards */}
+      <ScrollReveal className="grid gap-8 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#64748B]">
-            Product Thesis
-          </p>
-          <h2 className="font-serif text-3xl leading-tight tracking-tight text-[#0B1120]">
-            Four marketplace failure modes this platform isolates.
+          <p className="font-mono text-xs text-[#64748B]">Product Thesis</p>
+          <h2 className="font-display text-3xl font-semibold leading-tight text-[#0B1120]">
+            Four marketplace failure modes this platform isolates
           </h2>
           <p className="text-sm leading-relaxed text-[#64748B]">
-            Every feature exists to test a measurable hypothesis rather than decorate a dashboard.
+            Every feature exists to test a measurable operational hypothesis across Delhi NCR.
           </p>
         </div>
 
         <div className="divide-y divide-[#E3E8EF] border-t border-[#E3E8EF] lg:col-span-8">
-          {PRINCIPLES.map((item) => (
-            <div key={item.num} className="grid gap-2 py-5 sm:grid-cols-12 sm:gap-4">
-              <div className="font-mono text-xs text-[#64748B] sm:col-span-1 pt-0.5">
+          {PRINCIPLES.map((item, idx) => (
+            <ScrollReveal
+              key={item.num}
+              delay={idx * 0.06}
+              y={12}
+              className="grid gap-2 py-5 sm:grid-cols-12 sm:gap-4"
+            >
+              <div className="pt-0.5 font-mono text-xs text-[#64748B] sm:col-span-1">
                 {item.num}
               </div>
               <div className="space-y-1.5 sm:col-span-11">
-                <h3 className="text-[15px] font-semibold tracking-tight text-[#0B1120]">
+                <h3 className="font-display text-[17px] font-semibold text-[#0B1120]">
                   {item.heading}
                 </h3>
                 <p className="text-sm leading-relaxed text-[#475569]">{item.body}</p>
               </div>
-            </div>
+            </ScrollReveal>
           ))}
         </div>
-      </section>
+      </ScrollReveal>
     </div>
   );
 }

@@ -1,8 +1,10 @@
 "use client";
 
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { ScrollProgressBar } from "@/components/MotionPrimitives";
 import { isAdminAuthenticated } from "@/lib/admin";
 import { getStoredUser, type AuthUser } from "@/lib/auth";
 import { trackEvent } from "@/lib/telemetry";
@@ -39,6 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F9FB] text-[#0B1120]">
+      <ScrollProgressBar />
       <header className="sticky top-0 z-40 border-b border-[#E3E8EF] bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
           <div className="flex items-center gap-6">
@@ -83,7 +86,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     {item.label}
                     {active ? (
-                      <span className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#2563EB]" />
+                      <motion.span
+                        layoutId="mf-nav-indicator"
+                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                        className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#2563EB]"
+                      />
                     ) : null}
                   </Link>
                 );
@@ -131,7 +138,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-[1340px] flex-1 px-4 py-8 sm:px-8">
-        {children}
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        >
+          {children}
+        </motion.div>
       </main>
 
       <footer className="border-t border-[#E3E8EF] bg-white py-5 text-xs text-[#64748B]">

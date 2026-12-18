@@ -65,7 +65,7 @@ export default function AuthPage() {
             <span className="h-2 w-2 rounded-full bg-[#059669]" />
             Delhi NCR Buyer &amp; Operator Portal
           </div>
-          <h1 className="font-serif text-4xl leading-tight tracking-tight text-[#0B1120]">
+          <h1 className="font-display text-4xl font-semibold leading-tight text-[#0B1120]">
             Save your NCR sourcing history &amp; supplier quotes.
           </h1>
           <p className="text-sm leading-relaxed text-[#475569]">

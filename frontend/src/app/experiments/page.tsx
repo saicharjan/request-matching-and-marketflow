@@ -107,7 +107,7 @@ export default function ExperimentsPage() {
   return (
     <div className="space-y-8">
       <div className="border-b border-[#E3E8EF] pb-4">
-        <h1 className="font-serif text-3xl tracking-tight text-[#0B1120] sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold text-[#0B1120] sm:text-4xl">
           Paired-Seed A/B Experiment Lab
         </h1>
         <p className="mt-1 text-sm text-[#475569]">

@@ -19,8 +19,13 @@
   --color-background: var(--bg);
   --color-foreground: var(--ink);
   --font-sans: var(--font-plus-jakarta);
-  --font-serif: var(--font-instrument-serif);
+  --font-display: var(--font-space-grotesk);
   --font-mono: var(--font-ibm-plex-mono);
+}
+
+.font-display {
+  font-family: var(--font-space-grotesk), var(--font-plus-jakarta), sans-serif;
+  letter-spacing: -0.035em;
 }
 
 html {

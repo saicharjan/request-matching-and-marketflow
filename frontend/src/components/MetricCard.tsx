@@ -1,3 +1,6 @@
+"use client";
+
+import { motion } from "framer-motion";
 import type { ReactNode } from "react";
 
 export function MetricCard({
@@ -21,16 +24,20 @@ export function MetricCard({
   }[accent];
 
   return (
-    <div className="mf-panel mf-panel-interactive p-4">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-        {label}
-      </div>
-      <div className={`mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums tracking-tight ${accentClass}`}>
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -3 }}
+      transition={{ type: "spring", stiffness: 360, damping: 28 }}
+      className="mf-panel p-4"
+    >
+      <div className="text-xs font-medium text-[#64748B]">{label}</div>
+      <div
+        className={`mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums tracking-tight ${accentClass}`}
+      >
         {value}
       </div>
-      {subtext ? (
-        <div className="mt-2 text-xs text-[#64748B]">{subtext}</div>
-      ) : null}
-    </div>
+      {subtext ? <div className="mt-2 text-xs text-[#64748B]">{subtext}</div> : null}
+    </motion.div>
   );
 }
