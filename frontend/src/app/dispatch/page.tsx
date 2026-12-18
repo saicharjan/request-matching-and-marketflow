@@ -33,17 +33,35 @@ export default function DispatchSimulatorPage() {
   const [playbackTimeS, setPlaybackTimeS] = useState<number | null>(null);
 
   useEffect(() => {
+    let active = true;
     Promise.all([
       apiFetch<{ zones: ZoneInfo[] }>("/api/v1/simulator/zones"),
       apiFetch<{ scenarios: ScenarioConfig[] }>("/api/v1/simulator/scenarios"),
+      apiFetch<SimulationRunResponse>("/api/v1/simulator/run", {
+        method: "POST",
+        body: JSON.stringify({
+          scenario_id: "demand_spike",
+          algorithm: "batched",
+          seed: 42,
+          batch_window_seconds: 8,
+          incentive_enabled: false,
+          incentive_bonus: 0,
+        }),
+      }),
     ])
-      .then(([zRes, sRes]) => {
+      .then(([zRes, sRes, initialRun]) => {
+        if (!active) return;
         setZones(zRes.zones);
         setScenarios(sRes.scenarios);
+        setRunData(initialRun);
       })
       .catch((err) => {
+        if (!active) return;
         setError(err instanceof Error ? err.message : "Failed to load simulator metadata.");
       });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const maxDurationS = runData?.metrics.duration_seconds ?? 3600;
@@ -277,6 +295,7 @@ export default function DispatchSimulatorPage() {
             zones={runData?.zones ?? zones}
             zoneMetrics={runData?.metrics.zone_metrics ?? []}
             partners={runData?.partners ?? []}
+            segments={runData?.segments ?? []}
             requests={runData?.requests_sample ?? []}
             algorithm={runData?.algorithm ?? algorithm}
             spikeZone={activeScenario?.spike_zone ?? null}

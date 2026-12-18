@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type maplibregl from "maplibre-gl";
 import type { ZoneInfo, ZoneMetric } from "@/lib/types";
 
 type PartnerPin = {
@@ -8,8 +10,22 @@ type PartnerPin = {
   zone_id: string;
   lat: number;
   lon: number;
+  start_lat?: number;
+  start_lon?: number;
   vehicle_type: string;
   status: string;
+  busy_time_s?: number;
+  incentive_earned?: number;
+};
+
+type SegmentPin = {
+  partner_id: string;
+  kind: "pickup" | "trip" | "reposition";
+  request_id: string | null;
+  t0: number;
+  t1: number;
+  from: [number, number];
+  to: [number, number];
 };
 
 type RequestPin = {
@@ -32,525 +48,785 @@ type RequestPin = {
   match_partner_lon: number | null;
 };
 
+type BasemapMode = "satellite" | "dark" | "street";
+
+const NCR_CENTER: [number, number] = [77.2167, 28.618];
+const NCR_DEFAULT_ZOOM = 10.15;
+
+function createGeoCircle(
+  lon: number,
+  lat: number,
+  radiusKm: number,
+  steps = 48
+): [number, number][] {
+  const coords: [number, number][] = [];
+  const dLat = radiusKm / 111.32;
+  const dLon = radiusKm / (111.32 * Math.cos((lat * Math.PI) / 180));
+  for (let i = 0; i <= steps; i++) {
+    const theta = (i / steps) * 2 * Math.PI;
+    coords.push([lon + dLon * Math.cos(theta), lat + dLat * Math.sin(theta)]);
+  }
+  return coords;
+}
+
+function buildBasemapStyle(mode: BasemapMode): maplibregl.StyleSpecification {
+  if (mode === "satellite") {
+    return {
+      version: 8,
+      sources: {
+        esriSatellite: {
+          type: "raster",
+          tiles: [
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          ],
+          tileSize: 256,
+          maxzoom: 18,
+          attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+        },
+        esriRoads: {
+          type: "raster",
+          tiles: [
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+          ],
+          tileSize: 256,
+          maxzoom: 18,
+        },
+        esriLabels: {
+          type: "raster",
+          tiles: [
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+          ],
+          tileSize: 256,
+          maxzoom: 18,
+        },
+      },
+      layers: [
+        {
+          id: "satellite-base",
+          type: "raster",
+          source: "esriSatellite",
+          paint: {
+            "raster-saturation": -0.08,
+            "raster-contrast": 0.08,
+            "raster-brightness-max": 0.92,
+          },
+        },
+        {
+          id: "satellite-roads",
+          type: "raster",
+          source: "esriRoads",
+          paint: { "raster-opacity": 0.58 },
+        },
+        {
+          id: "satellite-labels",
+          type: "raster",
+          source: "esriLabels",
+          paint: { "raster-opacity": 0.85 },
+        },
+      ],
+    };
+  }
+
+  if (mode === "dark") {
+    return {
+      version: 8,
+      sources: {
+        cartoDark: {
+          type: "raster",
+          tiles: [
+            "https://a.basemaps.cartocdn.com/dark_all/{z}/{y}/{x}@2x.png",
+            "https://b.basemaps.cartocdn.com/dark_all/{z}/{y}/{x}@2x.png",
+          ],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution: "© OpenStreetMap contributors © CARTO",
+        },
+      },
+      layers: [{ id: "carto-dark-base", type: "raster", source: "cartoDark" }],
+    };
+  }
+
+  return {
+    version: 8,
+    sources: {
+      cartoStreet: {
+        type: "raster",
+        tiles: [
+          "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{y}/{x}@2x.png",
+          "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{y}/{x}@2x.png",
+        ],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: "© OpenStreetMap contributors © CARTO",
+      },
+    },
+    layers: [{ id: "carto-street-base", type: "raster", source: "cartoStreet" }],
+  };
+}
+
 export function CityZoneMap({
   zones,
   zoneMetrics = [],
   partners = [],
+  segments = [],
   requests = [],
   algorithm = "batched",
   spikeZone = null,
   currentTimeS = null,
+  heightClass = "h-[520px] sm:h-[580px]",
 }: {
   zones: ZoneInfo[];
   zoneMetrics?: ZoneMetric[];
   partners?: PartnerPin[];
+  segments?: SegmentPin[];
   requests?: RequestPin[];
   algorithm?: "nearest" | "batched";
   spikeZone?: string | null;
   currentTimeS?: number | null;
+  heightClass?: string;
 }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [basemap, setBasemap] = useState<BasemapMode>("satellite");
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
+  const [showRoutes, setShowRoutes] = useState(true);
+  const [showHubs, setShowHubs] = useState(true);
+  const [showFleet, setShowFleet] = useState(true);
 
-  if (!zones.length) {
-    return (
-      <div className="mf-obsidian flex h-[380px] items-center justify-center p-6 text-xs text-slate-400">
-        Initializing Delhi NCR logistics topology...
-      </div>
-    );
-  }
+  const metricById = useMemo(
+    () => new Map(zoneMetrics.map((m) => [m.zone_id, m])),
+    [zoneMetrics]
+  );
 
-  // Fixed geographic bounds around Delhi NCR corridors so Yamuna & Ring Road align accurately
-  const minLat = 28.572;
-  const maxLat = 28.676;
-  const minLon = 77.148;
-  const maxLon = 77.288;
+  // Build GeoJSON overlays dynamically from simulation state & currentTimeS
+  const geoData = useMemo(() => {
+    const zoneById = new Map(zones.map((z) => [z.id, z]));
+    const pickupColor = algorithm === "batched" ? "#38BDF8" : "#FB923C";
 
-  const project = (lat: number, lon: number) => {
-    const x = 44 + ((lon - minLon) / (maxLon - minLon)) * 512;
-    const y = 336 - ((lat - minLat) / (maxLat - minLat)) * 288;
-    return { x, y };
-  };
+    // 1. Hub catchment polygons + hub center labels
+    const hubPolyFeatures: GeoJSON.Feature[] = [];
+    const hubCenterFeatures: GeoJSON.Feature[] = [];
+    for (const z of zones) {
+      const m = metricById.get(z.id);
+      const isSpike = spikeZone === z.id;
+      const isStressed = m ? m.p95_pickup_wait_s > 600 || m.completion_rate < 0.65 : false;
+      const fillColor = isSpike ? "#F43F5E" : isStressed ? "#F59E0B" : "#10B981";
+      const radiusKm = z.radius_km ?? 3.2;
 
-  const zoneById = new Map(zones.map((z) => [z.id, z]));
-  const metricById = new Map(zoneMetrics.map((m) => [m.zone_id, m]));
+      hubPolyFeatures.push({
+        type: "Feature",
+        properties: {
+          id: z.id,
+          name: z.name,
+          fillColor,
+          isSelected: selectedZoneId === z.id ? 1 : 0,
+        },
+        geometry: {
+          type: "Polygon",
+          coordinates: [createGeoCircle(z.lon, z.lat, radiusKm)],
+        },
+      });
 
-  // Deduplicate corridor edges
-  const edges: [ZoneInfo, ZoneInfo][] = [];
-  const seen = new Set<string>();
-  for (const z of zones) {
-    for (const nId of z.neighbors) {
-      const key = [z.id, nId].sort().join("-");
-      const target = zoneById.get(nId);
-      if (!seen.has(key) && target) {
-        seen.add(key);
-        edges.push([z, target]);
+      hubCenterFeatures.push({
+        type: "Feature",
+        properties: {
+          id: z.id,
+          name: z.name,
+          caption: m ? `${z.id} · ${z.name} (${Math.round(m.p95_pickup_wait_s)}s p95)` : `${z.id} · ${z.name}`,
+          fillColor,
+          isSpike: isSpike ? 1 : 0,
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [z.lon, z.lat],
+        },
+      });
+    }
+
+    // 2. Corridor links between neighboring hubs
+    const corridorFeatures: GeoJSON.Feature[] = [];
+    const seenEdge = new Set<string>();
+    for (const z of zones) {
+      for (const nId of z.neighbors) {
+        const key = [z.id, nId].sort().join("-");
+        const target = zoneById.get(nId);
+        if (!seenEdge.has(key) && target) {
+          seenEdge.add(key);
+          corridorFeatures.push({
+            type: "Feature",
+            properties: { key },
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [z.lon, z.lat],
+                [target.lon, target.lat],
+              ],
+            },
+          });
+        }
       }
+    }
+
+    // 3. Active routes & live interpolated fleet positions
+    const routeFeatures: GeoJSON.Feature[] = [];
+    const fleetFeatures: GeoJSON.Feature[] = [];
+    const waitingFeatures: GeoJSON.Feature[] = [];
+
+    const segsByPartner = new Map<string, SegmentPin[]>();
+    for (const s of segments) {
+      const list = segsByPartner.get(s.partner_id);
+      if (list) list.push(s);
+      else segsByPartner.set(s.partner_id, [s]);
+    }
+
+    if (currentTimeS !== null && segments.length > 0) {
+      // Exact replay interpolation at currentTimeS
+      for (const p of partners) {
+        const pSegs = segsByPartner.get(p.id) ?? [];
+        let lat = p.start_lat ?? p.lat;
+        let lon = p.start_lon ?? p.lon;
+        let state: "idle" | "pickup" | "trip" | "reposition" = "idle";
+
+        for (const s of pSegs) {
+          if (currentTimeS >= s.t0 && currentTimeS <= s.t1) {
+            const frac = s.t1 > s.t0 ? (currentTimeS - s.t0) / (s.t1 - s.t0) : 1;
+            lat = s.from[0] + (s.to[0] - s.from[0]) * frac;
+            lon = s.from[1] + (s.to[1] - s.from[1]) * frac;
+            state = s.kind;
+            routeFeatures.push({
+              type: "Feature",
+              properties: {
+                kind: s.kind,
+                color:
+                  s.kind === "pickup"
+                    ? pickupColor
+                    : s.kind === "trip"
+                    ? "#34D399"
+                    : "#FBBF24",
+              },
+              geometry: {
+                type: "LineString",
+                coordinates: [
+                  [s.from[1], s.from[0]],
+                  [s.to[1], s.to[0]],
+                ],
+              },
+            });
+            break;
+          } else if (currentTimeS > s.t1) {
+            lat = s.to[0];
+            lon = s.to[1];
+          }
+        }
+
+        fleetFeatures.push({
+          type: "Feature",
+          properties: {
+            id: p.id,
+            state,
+            color:
+              state === "pickup"
+                ? pickupColor
+                : state === "trip"
+                ? "#34D399"
+                : state === "reposition"
+                ? "#FBBF24"
+                : "#E2E8F0",
+            radius: state === "idle" ? 4.2 : 6,
+          },
+          geometry: { type: "Point", coordinates: [lon, lat] },
+        });
+      }
+
+      // Waiting orders at currentTimeS
+      for (const r of requests) {
+        const arrived = r.arrival_time_s <= currentTimeS;
+        const notPickedYet =
+          r.pickup_completed_time_s === null || currentTimeS < r.pickup_completed_time_s;
+        const notExpired =
+          r.status !== "expired" || currentTimeS < r.arrival_time_s + 900;
+        if (arrived && notPickedYet && notExpired) {
+          waitingFeatures.push({
+            type: "Feature",
+            properties: { id: r.id },
+            geometry: { type: "Point", coordinates: [r.pickup_lon, r.pickup_lat] },
+          });
+        }
+      }
+    } else {
+      // Full snapshot mode: show final fleet + sample of matched pickup & trip routes
+      for (const p of partners) {
+        fleetFeatures.push({
+          type: "Feature",
+          properties: {
+            id: p.id,
+            state: "idle",
+            color: p.vehicle_type === "xl" ? "#A78BFA" : "#F8FAFC",
+            radius: 4.5,
+          },
+          geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+        });
+      }
+
+      const recentSegs = segments.slice(-90);
+      for (const s of recentSegs) {
+        routeFeatures.push({
+          type: "Feature",
+          properties: {
+            kind: s.kind,
+            color:
+              s.kind === "pickup"
+                ? pickupColor
+                : s.kind === "trip"
+                ? "#34D399"
+                : "#FBBF24",
+          },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [s.from[1], s.from[0]],
+              [s.to[1], s.to[0]],
+            ],
+          },
+        });
+      }
+    }
+
+    return {
+      hubPolys: { type: "FeatureCollection", features: hubPolyFeatures } as GeoJSON.FeatureCollection,
+      hubCenters: { type: "FeatureCollection", features: hubCenterFeatures } as GeoJSON.FeatureCollection,
+      corridors: { type: "FeatureCollection", features: corridorFeatures } as GeoJSON.FeatureCollection,
+      routes: { type: "FeatureCollection", features: routeFeatures } as GeoJSON.FeatureCollection,
+      fleet: { type: "FeatureCollection", features: fleetFeatures } as GeoJSON.FeatureCollection,
+      waiting: { type: "FeatureCollection", features: waitingFeatures } as GeoJSON.FeatureCollection,
+    };
+  }, [zones, metricById, partners, segments, requests, algorithm, spikeZone, currentTimeS, selectedZoneId]);
+
+  const geoDataRef = useRef(geoData);
+  const layersVisRef = useRef({ showRoutes, showHubs, showFleet });
+
+  useEffect(() => {
+    geoDataRef.current = geoData;
+  }, [geoData]);
+
+  useEffect(() => {
+    layersVisRef.current = { showRoutes, showHubs, showFleet };
+  }, [showRoutes, showHubs, showFleet]);
+
+  // Attach/refresh custom GeoJSON sources & layers on the MapLibre instance
+  function installOverlayLayers(map: maplibregl.Map) {
+    const d = geoDataRef.current;
+    const vis = layersVisRef.current;
+
+    const addOrUpdateSource = (id: string, data: GeoJSON.FeatureCollection) => {
+      const existing = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+      if (existing) {
+        existing.setData(data);
+      } else {
+        map.addSource(id, { type: "geojson", data });
+      }
+    };
+
+    addOrUpdateSource("mf-corridors", d.corridors);
+    addOrUpdateSource("mf-hub-polys", d.hubPolys);
+    addOrUpdateSource("mf-routes", d.routes);
+    addOrUpdateSource("mf-waiting", d.waiting);
+    addOrUpdateSource("mf-fleet", d.fleet);
+    addOrUpdateSource("mf-hub-centers", d.hubCenters);
+
+    if (!map.getLayer("mf-corridors-line")) {
+      map.addLayer({
+        id: "mf-corridors-line",
+        type: "line",
+        source: "mf-corridors",
+        layout: { visibility: vis.showHubs ? "visible" : "none" },
+        paint: {
+          "line-color": "#94A3B8",
+          "line-width": 1.25,
+          "line-dasharray": [4, 4],
+          "line-opacity": 0.48,
+        },
+      });
+    }
+
+    if (!map.getLayer("mf-hub-fill")) {
+      map.addLayer({
+        id: "mf-hub-fill",
+        type: "fill",
+        source: "mf-hub-polys",
+        layout: { visibility: vis.showHubs ? "visible" : "none" },
+        paint: {
+          "fill-color": ["get", "fillColor"],
+          "fill-opacity": ["case", ["==", ["get", "isSelected"], 1], 0.24, 0.12],
+        },
+      });
+    }
+
+    if (!map.getLayer("mf-hub-outline")) {
+      map.addLayer({
+        id: "mf-hub-outline",
+        type: "line",
+        source: "mf-hub-polys",
+        layout: { visibility: vis.showHubs ? "visible" : "none" },
+        paint: {
+          "line-color": ["get", "fillColor"],
+          "line-width": ["case", ["==", ["get", "isSelected"], 1], 2.5, 1.4],
+          "line-opacity": 0.82,
+        },
+      });
+    }
+
+    if (!map.getLayer("mf-routes-line")) {
+      map.addLayer({
+        id: "mf-routes-line",
+        type: "line",
+        source: "mf-routes",
+        layout: {
+          "line-cap": "round",
+          "line-join": "round",
+          visibility: vis.showRoutes ? "visible" : "none",
+        },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": ["match", ["get", "kind"], "pickup", 2.4, "trip", 1.8, 2.0],
+          "line-opacity": 0.85,
+        },
+      });
+    }
+
+    if (!map.getLayer("mf-waiting-dots")) {
+      map.addLayer({
+        id: "mf-waiting-dots",
+        type: "circle",
+        source: "mf-waiting",
+        layout: { visibility: vis.showFleet ? "visible" : "none" },
+        paint: {
+          "circle-radius": 5,
+          "circle-color": "#FB7185",
+          "circle-stroke-color": "#FFFFFF",
+          "circle-stroke-width": 1.5,
+          "circle-opacity": 0.95,
+        },
+      });
+    }
+
+    if (!map.getLayer("mf-fleet-dots")) {
+      map.addLayer({
+        id: "mf-fleet-dots",
+        type: "circle",
+        source: "mf-fleet",
+        layout: { visibility: vis.showFleet ? "visible" : "none" },
+        paint: {
+          "circle-radius": ["get", "radius"],
+          "circle-color": ["get", "color"],
+          "circle-stroke-color": "#0B1120",
+          "circle-stroke-width": 1.5,
+          "circle-opacity": 0.95,
+        },
+      });
+    }
+
+    if (!map.getLayer("mf-hub-pins")) {
+      map.addLayer({
+        id: "mf-hub-pins",
+        type: "circle",
+        source: "mf-hub-centers",
+        layout: { visibility: vis.showHubs ? "visible" : "none" },
+        paint: {
+          "circle-radius": 7,
+          "circle-color": "#0B1120",
+          "circle-stroke-color": ["get", "fillColor"],
+          "circle-stroke-width": 2.5,
+        },
+      });
     }
   }
 
-  // Yamuna River path flowing North -> ITO -> DND -> South-East between Delhi & Noida
-  const yPts = [
-    project(28.676, 77.232),
-    project(28.650, 77.239),
-    project(28.628, 77.245),
-    project(28.604, 77.253),
-    project(28.572, 77.266),
-  ];
-  const yamunaPath = `M ${yPts[0].x} ${yPts[0].y} C ${yPts[1].x} ${yPts[1].y}, ${yPts[2].x} ${yPts[2].y}, ${yPts[3].x} ${yPts[3].y} S ${yPts[4].x - 6} ${yPts[4].y - 10}, ${yPts[4].x} ${yPts[4].y}`;
+  // Initialize MapLibre GL once
+  useEffect(() => {
+    let cancelled = false;
+    let mapInstance: maplibregl.Map | null = null;
 
-  const simTime = currentTimeS ?? 3600;
-  const activePickupRoutes = requests
-    .filter((r) => {
-      if (r.matched_time_s === null || r.match_partner_lat === null || r.match_partner_lon === null) {
-        return false;
+    import("maplibre-gl").then((ml) => {
+      if (cancelled || !containerRef.current) return;
+      mapInstance = new ml.Map({
+        container: containerRef.current,
+        style: buildBasemapStyle("satellite"),
+        center: NCR_CENTER,
+        zoom: NCR_DEFAULT_ZOOM,
+        minZoom: 8.5,
+        maxZoom: 16.5,
+        attributionControl: false,
+      });
+
+      mapInstance.addControl(new ml.NavigationControl({ showCompass: false }), "bottom-right");
+      mapInstance.addControl(
+        new ml.AttributionControl({ compact: true }),
+        "bottom-left"
+      );
+
+      mapInstance.on("load", () => {
+        if (cancelled || !mapInstance) return;
+        installOverlayLayers(mapInstance);
+        setMapReady(true);
+      });
+
+      mapInstance.on("click", "mf-hub-fill", (e) => {
+        const zid = e.features?.[0]?.properties?.id as string | undefined;
+        if (zid) setSelectedZoneId(zid);
+      });
+      mapInstance.on("click", "mf-hub-pins", (e) => {
+        const zid = e.features?.[0]?.properties?.id as string | undefined;
+        if (zid) setSelectedZoneId(zid);
+      });
+      mapInstance.on("mouseenter", "mf-hub-fill", () => {
+        if (mapInstance) mapInstance.getCanvas().style.cursor = "pointer";
+      });
+      mapInstance.on("mouseleave", "mf-hub-fill", () => {
+        if (mapInstance) mapInstance.getCanvas().style.cursor = "";
+      });
+
+      mapRef.current = mapInstance;
+    });
+
+    return () => {
+      cancelled = true;
+      setMapReady(false);
+      if (mapInstance) {
+        mapInstance.remove();
       }
-      if (currentTimeS === null) {
-        return r.matched_time_s >= 2650;
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Switch basemap cleanly and re-attach GeoJSON overlays
+  const initialBasemapDone = useRef(false);
+  useEffect(() => {
+    if (!initialBasemapDone.current) {
+      initialBasemapDone.current = true;
+      return;
+    }
+    const map = mapRef.current;
+    if (!map) return;
+    map.setStyle(buildBasemapStyle(basemap));
+    map.once("style.load", () => {
+      installOverlayLayers(map);
+    });
+  }, [basemap]);
+
+  // Push live GeoJSON updates whenever simulation state or playback clock changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const setSrc = (id: string, data: GeoJSON.FeatureCollection) => {
+      const s = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+      if (s) s.setData(data);
+    };
+    setSrc("mf-corridors", geoData.corridors);
+    setSrc("mf-hub-polys", geoData.hubPolys);
+    setSrc("mf-hub-centers", geoData.hubCenters);
+    setSrc("mf-routes", geoData.routes);
+    setSrc("mf-fleet", geoData.fleet);
+    setSrc("mf-waiting", geoData.waiting);
+  }, [geoData, mapReady]);
+
+  // Toggle layer visibility
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const setVis = (layerId: string, on: boolean) => {
+      if (map.getLayer(layerId)) {
+        map.setLayoutProperty(layerId, "visibility", on ? "visible" : "none");
       }
-      const endWindow = r.pickup_completed_time_s ?? r.matched_time_s + (r.estimated_pickup_eta_s ?? 180);
-      return r.matched_time_s <= simTime && simTime <= endWindow + 60;
-    })
-    .slice(0, 16);
+    };
+    setVis("mf-routes-line", showRoutes);
+    setVis("mf-hub-fill", showHubs);
+    setVis("mf-hub-outline", showHubs);
+    setVis("mf-hub-pins", showHubs);
+    setVis("mf-corridors-line", showHubs);
+    setVis("mf-fleet-dots", showFleet);
+    setVis("mf-waiting-dots", showFleet);
+  }, [showRoutes, showHubs, showFleet, mapReady]);
 
-  const activeTripRoutes = requests
-    .filter((r) => {
-      if (r.pickup_completed_time_s === null || r.completed_time_s === null) return false;
-      if (currentTimeS === null) {
-        return r.completed_time_s >= 3200;
-      }
-      return r.pickup_completed_time_s <= simTime && simTime <= r.completed_time_s;
-    })
-    .slice(0, 14);
+  function focusHub(z: ZoneInfo | null) {
+    const map = mapRef.current;
+    if (!z) {
+      setSelectedZoneId(null);
+      map?.flyTo({ center: NCR_CENTER, zoom: NCR_DEFAULT_ZOOM, duration: 700 });
+      return;
+    }
+    setSelectedZoneId(z.id);
+    map?.flyTo({ center: [z.lon, z.lat], zoom: 12.1, duration: 750 });
+  }
 
-  const waitingRequests = requests.filter((r) => {
-    if (currentTimeS === null) return false;
-    return (
-      r.arrival_time_s <= simTime &&
-      (r.matched_time_s === null || simTime < r.matched_time_s) &&
-      simTime <= r.arrival_time_s + 480
-    );
-  });
-
-  const isBatched = algorithm === "batched";
-  const inspectedZone = selectedZoneId ? zoneById.get(selectedZoneId) ?? null : null;
-  const inspectedMetric = selectedZoneId ? metricById.get(selectedZoneId) ?? null : null;
-  const inspectedSupply = selectedZoneId
-    ? partners.filter((p) => p.zone_id === selectedZoneId && p.status === "available").length
-    : 0;
+  const selectedZone = zones.find((z) => z.id === selectedZoneId) ?? null;
+  const selectedMetric = selectedZone ? metricById.get(selectedZone.id) : undefined;
+  const activeRouteCount = geoData.routes.features.length;
 
   return (
-    <div className="mf-obsidian relative overflow-hidden p-4">
-      {/* Top Cartographic Header */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900/90 px-2.5 py-1 font-mono font-medium text-slate-100">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            DELHI NCR FREIGHT &amp; DISPATCH GRID
-          </span>
-          <span className="hidden sm:inline font-mono text-slate-400">
-            Click any hub to inspect corridor telemetry
-          </span>
+    <div className="relative overflow-hidden rounded-2xl border border-[#CBD5E1] bg-[#0B1120] shadow-sm">
+      {/* Real Satellite / Vector Interactive Canvas */}
+      <div ref={containerRef} className={`w-full ${heightClass}`} />
+
+      {/* Top Left: Basemap Switcher + Layer Controls */}
+      <div className="pointer-events-none absolute left-3 top-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto inline-flex items-center rounded-lg border border-white/15 bg-[#0B1120]/85 p-0.5 text-[11px] font-medium text-slate-200 backdrop-blur-md">
+          {(["satellite", "dark", "street"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setBasemap(m)}
+              className={`rounded-md px-2.5 py-1 capitalize transition ${
+                basemap === m
+                  ? "bg-white text-[#0B1120] font-semibold"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              {m}
+            </button>
+          ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-slate-300">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-            Idle Fleet
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-            On Job
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span
-              className={`inline-block h-0.5 w-4 ${
-                isBatched ? "bg-blue-400" : "border-b-2 border-dashed border-orange-400"
-              }`}
-            />
-            {isBatched ? "Batched Vector" : "Greedy Vector"}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full border border-rose-400 bg-rose-500/30" />
-            Surge / Deficit
-          </span>
+        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1120]/85 px-2 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setShowHubs((v) => !v)}
+            className={`rounded px-2 py-0.5 transition ${
+              showHubs ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            Hubs
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowRoutes((v) => !v)}
+            className={`rounded px-2 py-0.5 transition ${
+              showRoutes ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            Routes ({activeRouteCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowFleet((v) => !v)}
+            className={`rounded px-2 py-0.5 transition ${
+              showFleet ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            Fleet ({partners.length})
+          </button>
         </div>
       </div>
 
-      <div className="relative">
-        <svg
-          viewBox="0 0 600 380"
-          className="h-auto w-full rounded-xl border border-slate-800/90 bg-[#080d19]"
-        >
-          <defs>
-            <pattern id="ncrGrid" width="30" height="30" patternUnits="userSpaceOnUse">
-              <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#131d31" strokeWidth="0.8" />
-            </pattern>
-            <linearGradient id="yamunaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.16" />
-              <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#0284c7" stopOpacity="0.14" />
-            </linearGradient>
-            <marker
-              id="ncrArrowBatched"
-              viewBox="0 0 10 10"
-              refX="7"
-              refY="5"
-              markerWidth="5"
-              markerHeight="5"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa" />
-            </marker>
-            <marker
-              id="ncrArrowGreedy"
-              viewBox="0 0 10 10"
-              refX="7"
-              refY="5"
-              markerWidth="5"
-              markerHeight="5"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb923c" />
-            </marker>
-          </defs>
-
-          <rect width="600" height="380" fill="url(#ncrGrid)" />
-
-          {/* Yamuna River Geographic Feature */}
-          <path
-            d={yamunaPath}
-            fill="none"
-            stroke="url(#yamunaGrad)"
-            strokeWidth="16"
-            strokeLinecap="round"
-          />
-          <path
-            d={yamunaPath}
-            fill="none"
-            stroke="#38bdf8"
-            strokeOpacity="0.35"
-            strokeWidth="1.5"
-            strokeDasharray="6 6"
-          />
-          <text
-            x={yPts[1].x + 12}
-            y={yPts[1].y - 6}
-            fill="#38bdf8"
-            fillOpacity="0.55"
-            fontSize="8.5"
-            fontFamily="monospace"
-            letterSpacing="1.2"
+      {/* Quick NCR Hub Jump Bar (bottom-center / above attribution) */}
+      {zones.length > 0 ? (
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-6rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-lg border border-white/15 bg-[#0B1120]/85 p-1 text-[11px] backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => focusHub(null)}
+            className={`shrink-0 rounded-md px-2 py-1 font-medium transition ${
+              selectedZoneId === null
+                ? "bg-white text-[#0B1120]"
+                : "text-slate-300 hover:text-white"
+            }`}
           >
-            YAMUNA RIVER
-          </text>
-
-          {/* Ring Road & NCR Arterial Corridors */}
-          {edges.map(([a, b]) => {
-            const p1 = project(a.lat, a.lon);
-            const p2 = project(b.lat, b.lon);
-            return (
-              <g key={`${a.id}-${b.id}`}>
-                <line
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
-                  stroke="#1e293b"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-                <line
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
-                  stroke="#334155"
-                  strokeWidth="1.1"
-                  strokeDasharray="4 5"
-                />
-              </g>
-            );
-          })}
-
-          {/* Active Delivery Trips (Pickup -> Dropoff) with Moving Freight Particle */}
-          {activeTripRoutes.map((r, idx) => {
-            const p1 = project(r.pickup_lat, r.pickup_lon);
-            const p2 = project(r.dropoff_lat, r.dropoff_lon);
-            const pathD = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
-            return (
-              <g key={`trip-${r.id}`}>
-                <path
-                  d={pathD}
-                  fill="none"
-                  stroke="#34d399"
-                  strokeWidth="1.35"
-                  strokeOpacity="0.42"
-                />
-                <circle r="2.3" fill="#34d399">
-                  <animateMotion
-                    dur={`${2.4 + (idx % 4) * 0.45}s`}
-                    repeatCount="indefinite"
-                    path={pathD}
-                  />
-                </circle>
-              </g>
-            );
-          })}
-
-          {/* Animated Match & Pickup Vectors (Batched Cobalt Flow vs Greedy Orange Dashed) */}
-          {activePickupRoutes.map((r, idx) => {
-            const pStart = project(r.match_partner_lat!, r.match_partner_lon!);
-            const pEnd = project(r.pickup_lat, r.pickup_lon);
-            const pathD = `M ${pStart.x} ${pStart.y} L ${pEnd.x} ${pEnd.y}`;
-            const color = isBatched ? "#60a5fa" : "#fb923c";
-            return (
-              <g key={`match-${r.id}`}>
-                <path
-                  d={pathD}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth={isBatched ? "2" : "1.75"}
-                  strokeOpacity="0.88"
-                  className="mf-flow-line"
-                  markerEnd={isBatched ? "url(#ncrArrowBatched)" : "url(#ncrArrowGreedy)"}
-                >
-                  <title>
-                    {`${isBatched ? "Batched Bipartite" : "Greedy Nearest"}: ${r.assigned_partner_id} -> ${r.id} (ETA ${r.estimated_pickup_eta_s ?? "?"}s)`}
-                  </title>
-                </path>
-                <circle r="2.6" fill={color}>
-                  <animateMotion
-                    dur={`${1.7 + (idx % 3) * 0.4}s`}
-                    repeatCount="indefinite"
-                    path={pathD}
-                  />
-                </circle>
-                <circle
-                  cx={pEnd.x}
-                  cy={pEnd.y}
-                  r="3"
-                  fill="#0b1120"
-                  stroke={color}
-                  strokeWidth="1.4"
-                />
-              </g>
-            );
-          })}
-
-          {/* Delhi NCR Hubs (Interactive Clickable Nodes + Animated Radar Surge Rings) */}
+            All NCR
+          </button>
           {zones.map((z) => {
-            const { x, y } = project(z.lat, z.lon);
-            const zm = metricById.get(z.id);
-            const lowCompletion = zm ? zm.requests > 0 && zm.completion_rate < 0.55 : false;
-            const isSurge = spikeZone === z.id || lowCompletion;
-            const isSelected = selectedZoneId === z.id;
-
+            const isSpike = spikeZone === z.id;
             return (
-              <g
-                key={z.id}
-                onClick={() => setSelectedZoneId(isSelected ? null : z.id)}
-                className="cursor-pointer"
-              >
-                {isSurge ? (
-                  <>
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r="26"
-                      fill="none"
-                      stroke="#fb7185"
-                      strokeWidth="1.4"
-                      className="mf-radar-ring"
-                    />
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r="36"
-                      fill="#e11d48"
-                      fillOpacity="0.12"
-                    />
-                  </>
-                ) : (
-                  <circle cx={x} cy={y} r="32" fill="#3b82f6" fillOpacity="0.08" />
-                )}
-
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={isSelected ? "25" : "23"}
-                  fill="#0f172a"
-                  stroke={isSelected ? "#60a5fa" : isSurge ? "#fb7185" : "#475569"}
-                  strokeWidth={isSelected ? "2.4" : isSurge ? "2" : "1.4"}
-                />
-
-                <text
-                  x={x}
-                  y={y - 4}
-                  textAnchor="middle"
-                  fill="#f8fafc"
-                  fontSize="9.5"
-                  fontWeight="700"
-                >
-                  {z.id}
-                </text>
-                <text
-                  x={x}
-                  y={y + 8}
-                  textAnchor="middle"
-                  fill={isSurge ? "#fda4af" : "#94a3b8"}
-                  fontSize="7.8"
-                  fontFamily="monospace"
-                >
-                  {zm ? `${Math.round(zm.completion_rate * 100)}%` : `${z.congestion_factor}x`}
-                </text>
-
-                {/* Clean Hub Label Pill below node */}
-                <g transform={`translate(${x}, ${y + 34})`}>
-                  <rect
-                    x="-46"
-                    y="-8"
-                    width="92"
-                    height="15"
-                    rx="4"
-                    fill="#0b1120"
-                    fillOpacity="0.88"
-                    stroke="#1e293b"
-                    strokeWidth="0.9"
-                  />
-                  <text
-                    x="0"
-                    y="2.5"
-                    textAnchor="middle"
-                    fill="#e2e8f0"
-                    fontSize="8.2"
-                    fontWeight="600"
-                  >
-                    {z.name}
-                  </text>
-                </g>
-
-                {isSurge ? (
-                  <g transform={`translate(${x}, ${y - 31})`}>
-                    <rect
-                      x="-25"
-                      y="-7.5"
-                      width="50"
-                      height="13"
-                      rx="4"
-                      fill="#4c0519"
-                      stroke="#fb7185"
-                      strokeWidth="0.9"
-                    />
-                    <text
-                      x="0"
-                      y="1.5"
-                      textAnchor="middle"
-                      fill="#fecdd3"
-                      fontSize="7"
-                      fontWeight="700"
-                      letterSpacing="0.5"
-                    >
-                      {spikeZone === z.id ? "SURGE" : "DEFICIT"}
-                    </text>
-                  </g>
-                ) : null}
-              </g>
-            );
-          })}
-
-          {/* Waiting Request Beacons */}
-          {waitingRequests.map((r) => {
-            const pt = project(r.pickup_lat, r.pickup_lon);
-            return (
-              <rect
-                key={`wait-${r.id}`}
-                x={pt.x - 2.8}
-                y={pt.y - 2.8}
-                width="5.6"
-                height="5.6"
-                rx="1.2"
-                fill="#fb7185"
-                stroke="#080d19"
-                strokeWidth="0.9"
-              >
-                <title>{`Waiting order ${r.id} in ${r.pickup_zone_id}`}</title>
-              </rect>
-            );
-          })}
-
-          {/* Live Fleet Nodes */}
-          {partners.map((p) => {
-            const pt = project(p.lat, p.lon);
-            const avail = p.status === "available";
-            return (
-              <g key={p.id}>
-                {avail ? (
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={p.vehicle_type === "xl" ? 7.5 : 6}
-                    fill="#34d399"
-                    fillOpacity="0.22"
-                  />
-                ) : null}
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={p.vehicle_type === "xl" ? 4.3 : 3.4}
-                  fill={avail ? "#34d399" : "#fbbf24"}
-                  stroke="#080d19"
-                  strokeWidth="1.1"
-                >
-                  <title>{`${p.id} (${p.vehicle_type}) · ${avail ? "Idle Supply" : p.status} in ${p.zone_id}`}</title>
-                </circle>
-              </g>
-            );
-          })}
-        </svg>
-
-        {/* Interactive Floating Hub Inspector */}
-        {inspectedZone ? (
-          <div className="mf-fade-up absolute right-3 bottom-3 w-64 rounded-xl border border-slate-700/90 bg-slate-950/95 p-3.5 text-xs text-slate-200 shadow-2xl backdrop-blur-md">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="font-mono text-[10px] uppercase text-blue-400">
-                  {inspectedZone.id} · NCR Hub Inspector
-                </div>
-                <div className="font-semibold text-white">{inspectedZone.name}</div>
-              </div>
               <button
-                onClick={() => setSelectedZoneId(null)}
-                className="rounded px-1.5 py-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                key={z.id}
+                type="button"
+                onClick={() => focusHub(z)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 font-medium transition ${
+                  selectedZoneId === z.id
+                    ? "bg-white text-[#0B1120]"
+                    : "text-slate-300 hover:text-white"
+                }`}
               >
-                ✕
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isSpike ? "bg-rose-400" : "bg-emerald-400"
+                  }`}
+                />
+                {z.name}
               </button>
-            </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-800 pt-2.5 font-mono text-[11px]">
-              <div>
-                <div className="text-[10px] text-slate-400">Congestion</div>
-                <div className="text-white">{inspectedZone.congestion_factor}x</div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* Selected Hub Inspector Drawer */}
+      {selectedZone ? (
+        <div className="pointer-events-auto absolute left-3 top-14 z-10 w-64 rounded-xl border border-white/15 bg-[#0B1120]/92 p-3.5 text-xs text-slate-100 shadow-lg backdrop-blur-md">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                {selectedZone.id} · {selectedZone.lat.toFixed(3)}°N, {selectedZone.lon.toFixed(3)}°E
               </div>
-              <div>
-                <div className="text-[10px] text-slate-400">Idle Vehicles</div>
-                <div className="text-emerald-400">{inspectedSupply}</div>
+              <div className="mt-0.5 text-sm font-semibold text-white">
+                {selectedZone.name}
               </div>
-              {inspectedMetric ? (
-                <>
-                  <div>
-                    <div className="text-[10px] text-slate-400">Completed</div>
-                    <div className="text-white">
-                      {inspectedMetric.completed}/{inspectedMetric.requests}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-slate-400">p95 Wait</div>
-                    <div className="text-amber-300">{inspectedMetric.p95_pickup_wait_s}s</div>
-                  </div>
-                </>
-              ) : null}
             </div>
+            <button
+              type="button"
+              onClick={() => focusHub(null)}
+              className="rounded px-1.5 py-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              aria-label="Close hub inspector"
+            >
+              ×
+            </button>
           </div>
-        ) : null}
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+            {selectedZone.label}
+          </p>
+          <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 font-mono text-[11px] text-slate-300">
+            <span>Catchment {selectedZone.radius_km ?? 3} km</span>
+            <span>Congestion {selectedZone.congestion_factor}×</span>
+          </div>
+          {selectedMetric ? (
+            <div className="mt-2 space-y-1 border-t border-white/10 pt-2 font-mono text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Completed</span>
+                <span className="text-emerald-400">
+                  {selectedMetric.completed}/{selectedMetric.requests} (
+                  {(selectedMetric.completion_rate * 100).toFixed(0)}%)
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Avg / p95 Wait</span>
+                <span className="text-amber-300">
+                  {Math.round(selectedMetric.avg_pickup_wait_s)}s / {Math.round(selectedMetric.p95_pickup_wait_s)}s
+                </span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Minimal Floating Legend (top-right under layer pills) */}
+      <div className="pointer-events-none absolute right-3 top-14 z-10 hidden sm:flex flex-col gap-1 rounded-lg border border-white/15 bg-[#0B1120]/82 px-2.5 py-2 text-[10px] font-mono text-slate-200 backdrop-blur-md">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="h-0.5 w-3.5 rounded-full"
+            style={{ background: algorithm === "batched" ? "#38BDF8" : "#FB923C" }}
+          />
+          {algorithm === "batched" ? "Batched pickup" : "Greedy pickup"}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3.5 rounded-full bg-emerald-400" />
+          Loaded trip
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-3.5 rounded-full bg-amber-400" />
+          Bonus reposition
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-rose-400" />
+          Waiting order
+        </span>
       </div>
     </div>
   );

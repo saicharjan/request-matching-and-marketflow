@@ -69,6 +69,8 @@ export type ZoneInfo = {
   label: string;
   lat: number;
   lon: number;
+  radius_km?: number;
+  base_speed_kmh?: number;
   congestion_factor: number;
   neighbors: string[];
 };
@@ -137,10 +139,22 @@ export type SimulationRunResponse = {
     zone_id: string;
     lat: number;
     lon: number;
+    start_lat?: number;
+    start_lon?: number;
+    start_zone_id?: string;
     vehicle_type: string;
     status: string;
     busy_time_s: number;
     incentive_earned: number;
+  }[];
+  segments?: {
+    partner_id: string;
+    kind: "pickup" | "trip" | "reposition";
+    request_id: string | null;
+    t0: number;
+    t1: number;
+    from: [number, number];
+    to: [number, number];
   }[];
   requests_sample: {
     id: string;

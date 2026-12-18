@@ -1,72 +1,72 @@
 {
   "city_name": "Delhi NCR",
-  "notice": "Delhi NCR industrial & commercial dispatch corridors. Travel times use a calibrated Haversine + corridor congestion model.",
+  "notice": "Six real Delhi NCR freight hubs at their true coordinates. Travel times use a Haversine + road-tortuosity + congestion proxy, not a navigation API.",
   "zones": [
     {
       "id": "Z1",
-      "name": "Bawana · Rohini",
-      "label": "North Delhi (Bawana · Rohini)",
-      "lat": 28.662,
-      "lon": 77.185,
-      "radius_km": 0.9,
-      "base_speed_kmh": 31.0,
-      "congestion_factor": 1.15,
-      "neighbors": ["Z2", "Z3", "Z4"]
+      "name": "Rohini · Bawana",
+      "label": "North-West Delhi — Rohini sectors to Bawana Industrial Area",
+      "lat": 28.745,
+      "lon": 77.075,
+      "radius_km": 5.0,
+      "base_speed_kmh": 30.0,
+      "congestion_factor": 1.18,
+      "neighbors": ["Z2", "Z4"]
     },
     {
       "id": "Z2",
       "name": "Connaught Place",
-      "label": "Central Delhi (Connaught Place · Paharganj)",
-      "lat": 28.633,
-      "lon": 77.219,
-      "radius_km": 0.85,
+      "label": "Central Delhi — Connaught Place, Paharganj, Karol Bagh",
+      "lat": 28.6315,
+      "lon": 77.2167,
+      "radius_km": 2.6,
       "base_speed_kmh": 24.0,
-      "congestion_factor": 1.38,
-      "neighbors": ["Z1", "Z3", "Z4", "Z5", "Z6"]
+      "congestion_factor": 1.42,
+      "neighbors": ["Z1", "Z3", "Z4", "Z6"]
     },
     {
       "id": "Z3",
-      "name": "Noida · Ghaziabad",
-      "label": "East NCR (Noida Sec-62 · Ghaziabad)",
-      "lat": 28.622,
-      "lon": 77.268,
-      "radius_km": 0.95,
-      "base_speed_kmh": 33.0,
-      "congestion_factor": 1.16,
-      "neighbors": ["Z1", "Z2", "Z6"]
+      "name": "Noida Sec-62",
+      "label": "East NCR — Noida Sector 62/63 along NH-9",
+      "lat": 28.625,
+      "lon": 77.365,
+      "radius_km": 4.0,
+      "base_speed_kmh": 32.0,
+      "congestion_factor": 1.17,
+      "neighbors": ["Z2", "Z6"]
     },
     {
       "id": "Z4",
       "name": "Mayapuri · Naraina",
-      "label": "West Delhi (Mayapuri Industrial Phase-I)",
-      "lat": 28.624,
-      "lon": 77.168,
-      "radius_km": 0.9,
+      "label": "West Delhi — Mayapuri & Naraina Industrial Areas",
+      "lat": 28.633,
+      "lon": 77.133,
+      "radius_km": 2.6,
       "base_speed_kmh": 27.0,
-      "congestion_factor": 1.24,
+      "congestion_factor": 1.26,
       "neighbors": ["Z1", "Z2", "Z5"]
     },
     {
       "id": "Z5",
-      "name": "Gurugram · Manesar",
-      "label": "South-West NCR (Udyog Vihar · NH-48)",
-      "lat": 28.588,
-      "lon": 77.176,
-      "radius_km": 0.95,
-      "base_speed_kmh": 32.0,
-      "congestion_factor": 1.22,
-      "neighbors": ["Z2", "Z4", "Z6"]
+      "name": "Udyog Vihar",
+      "label": "Gurugram — Udyog Vihar & Cyber City off NH-48",
+      "lat": 28.5,
+      "lon": 77.085,
+      "radius_km": 4.0,
+      "base_speed_kmh": 31.0,
+      "congestion_factor": 1.24,
+      "neighbors": ["Z2", "Z4"]
     },
     {
       "id": "Z6",
-      "name": "Okhla · Faridabad",
-      "label": "South-East NCR (Okhla Estate · Faridabad)",
-      "lat": 28.586,
-      "lon": 77.246,
-      "radius_km": 0.9,
-      "base_speed_kmh": 29.0,
-      "congestion_factor": 1.25,
-      "neighbors": ["Z2", "Z3", "Z5"]
+      "name": "Okhla",
+      "label": "South-East Delhi — Okhla Industrial Area Phase I–III",
+      "lat": 28.537,
+      "lon": 77.272,
+      "radius_km": 3.0,
+      "base_speed_kmh": 28.0,
+      "congestion_factor": 1.28,
+      "neighbors": ["Z2", "Z3"]
     }
   ]
 }

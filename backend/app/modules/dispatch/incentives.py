@@ -12,6 +12,8 @@ class IncentiveAction:
     partner_id: str
     bonus_amount: float
     repositioned: bool
+    target_lat: float | None = None
+    target_lon: float | None = None
 
 
 def evaluate_zone_incentives(
@@ -28,6 +30,10 @@ def evaluate_zone_incentives(
     Identifies deficit zones where available supply / waiting demand < threshold and offers
     repositioning bonuses to idle partners in neighboring surplus zones. Behavioural response
     is explicitly probabilistic, not deterministic magic supply creation.
+
+    This function only decides *who* accepts a repositioning bonus and *where* they head.
+    The simulator owns the physical move: the partner drives there over real travel time and
+    is unavailable until arrival, so incentives never teleport supply across the city.
     """
     if bonus_amount <= 0:
         return {}, []
@@ -66,7 +72,15 @@ def evaluate_zone_incentives(
         for partner in candidates:
             if moved >= max(1, demand - avail):
                 break
+            if partner.status != "available":
+                continue
             repositioned = rng.random() < reposition_prob
+            target_lat: float | None = None
+            target_lon: float | None = None
+            if repositioned:
+                target_lat, target_lon = sample_point_in_zone(deficit_zone, rng)
+                partner.incentive_earned += bonus_amount
+                moved += 1
             actions.append(
                 IncentiveAction(
                     sim_time_s=round(sim_time_s, 2),
@@ -74,15 +88,9 @@ def evaluate_zone_incentives(
                     partner_id=partner.id,
                     bonus_amount=bonus_amount if repositioned else 0.0,
                     repositioned=repositioned,
+                    target_lat=target_lat,
+                    target_lon=target_lon,
                 )
             )
-            if repositioned:
-                new_lat, new_lon = sample_point_in_zone(deficit_zone, rng)
-                partner.zone_id = zid
-                partner.lat = new_lat
-                partner.lon = new_lon
-                partner.incentive_earned += bonus_amount
-                supply_by_zone[zid].append(partner)
-                moved += 1
 
     return zone_bonuses, actions

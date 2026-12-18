@@ -225,3 +225,31 @@ input[type="range"]::-webkit-slider-thumb:hover {
     animation: none;
   }
 }
+
+/* MapLibre GL dark HUD control overrides */
+.maplibregl-ctrl-group {
+  background: rgba(11, 17, 32, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: blur(8px);
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+.maplibregl-ctrl-group button span.maplibregl-ctrl-icon {
+  filter: invert(1) brightness(1.8);
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgba(11, 17, 32, 0.72) !important;
+  color: #cbd5e1 !important;
+  font-size: 10px !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #93c5fd !important;
+}

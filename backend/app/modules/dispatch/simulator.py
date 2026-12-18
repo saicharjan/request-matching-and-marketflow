@@ -2,6 +2,7 @@ import heapq
 import math
 import random
 import uuid
+import zlib
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -30,6 +31,32 @@ def _weighted_choice(rng: random.Random, weights: dict[str, float]) -> str:
     keys = list(weights.keys())
     vals = [max(0.0, weights[k]) for k in keys]
     return rng.choices(keys, weights=vals, k=1)[0]
+
+
+def _stable_seed(*parts: object) -> int:
+    """Process-independent seed for behavioural draws.
+
+    Python's built-in ``hash()`` on strings is salted per process (PYTHONHASHSEED), which
+    made accept/cancel draws differ between serverless cold starts. CRC32 over a canonical
+    string keeps every paired comparison reproducible across machines and invocations.
+    """
+    return zlib.crc32("|".join(str(p) for p in parts).encode("utf-8")) & 0xFFFFFFFF
+
+
+def _pick_dropoff_zone(
+    rng: random.Random,
+    pickup_zone: str,
+    zones: dict[str, Zone],
+    demand_weights: dict[str, float],
+    local_share: float,
+) -> str:
+    """Intra-city B2B freight is mostly hub-local; the rest goes to an adjacent hub."""
+    if rng.random() < local_share:
+        return pickup_zone
+    neighbors = {nid: demand_weights.get(nid, 0.1) for nid in zones[pickup_zone].neighbors}
+    if not neighbors:
+        return pickup_zone
+    return _weighted_choice(rng, neighbors)
 
 
 def generate_scenario_stream(
@@ -96,7 +123,13 @@ def generate_scenario_stream(
         if in_spike and spike_zone in d_weights:
             d_weights[spike_zone] = d_weights[spike_zone] * spike_mult
         p_zone = _weighted_choice(rng, d_weights)
-        drop_zone = _weighted_choice(rng, scenario["demand_weights"])
+        drop_zone = _pick_dropoff_zone(
+            rng,
+            p_zone,
+            zones,
+            scenario["demand_weights"],
+            float(scenario.get("local_dropoff_share", 0.6)),
+        )
         p_lat, p_lon = sample_point_in_zone(zones[p_zone], rng)
         d_lat, d_lon = sample_point_in_zone(zones[drop_zone], rng)
         vtype = rng.choices(vehicle_types, weights=vehicle_weights, k=1)[0]
@@ -177,6 +210,11 @@ def run_simulation(
 
     duration_s = float(scenario["duration_seconds"])
     beh_rng = random.Random(seed + 10_000)
+    # Requests arrive during [0, duration_s]; the engine then keeps running (no new arrivals)
+    # until every in-flight pickup and trip resolves, so late orders are not counted as failures
+    # just because the observation window closed.
+    max_wait_s = float(scenario["max_wait_seconds"])
+    dispatch_horizon_s = duration_s + max_wait_s
 
     queue: list[SimEvent] = []
     seq = 0
@@ -203,13 +241,39 @@ def run_simulation(
 
     log_event(0.0, "SIM_START", "SYSTEM", None, f"Simulation begins ({algorithm}, seed={seed})")
 
+    # Movement segments let the frontend animate every vehicle on the real map without
+    # re-running the simulation client-side.
+    start_positions = {p.id: (p.lat, p.lon, p.zone_id) for p in partners}
+    segments: list[dict[str, Any]] = []
+
+    def add_segment(
+        partner_id: str,
+        kind: str,
+        t0: float,
+        t1: float,
+        from_ll: tuple[float, float],
+        to_ll: tuple[float, float],
+        request_id: str | None = None,
+    ) -> None:
+        segments.append(
+            {
+                "partner_id": partner_id,
+                "kind": kind,
+                "request_id": request_id,
+                "t0": round(t0, 1),
+                "t1": round(t1, 1),
+                "from": [round(from_ll[0], 5), round(from_ll[1], 5)],
+                "to": [round(to_ll[0], 5), round(to_ll[1], 5)],
+            }
+        )
+
     for req in requests:
         push(req.arrival_time_s, "REQUEST_ARRIVAL", {"request_id": req.id})
         push(req.arrival_time_s + req.max_wait_seconds, "REQUEST_TIMEOUT", {"request_id": req.id})
 
     if algorithm == "batched":
         b_t = float(max(1, batch_window_seconds))
-        while b_t <= duration_s:
+        while b_t <= dispatch_horizon_s:
             push(b_t, "BATCH_FLUSH", {})
             b_t += float(max(1, batch_window_seconds))
 
@@ -248,11 +312,11 @@ def run_simulation(
             {"request_id": req.id, "partner_id": partner.id, "eta_s": eta_s},
         )
 
+    last_event_s = 0.0
     while queue:
         ev = heapq.heappop(queue)
         now_s = ev.time_s
-        if now_s > duration_s:
-            break
+        last_event_s = now_s
 
         if ev.event_type == "REQUEST_ARRIVAL":
             req = request_map[ev.payload["request_id"]]
@@ -299,7 +363,7 @@ def run_simulation(
             eff_accept_prob = min(0.98, max(0.15, partner.acceptance_prob - eta_penalty + bonus_lift))
 
             # Deterministic draw per (request, offer_attempt) keeps paired comparisons clean
-            draw_rng = random.Random(hash((seed, req.id, req.offer_attempts, partner.id)) & 0xFFFFFFFF)
+            draw_rng = random.Random(_stable_seed(seed, req.id, req.offer_attempts, partner.id))
             accepted = draw_rng.random() < eff_accept_prob
 
             if accepted:
@@ -325,6 +389,15 @@ def run_simulation(
                     request_id=req.id,
                 )
                 push(now_s + eta_s, "PICKUP_REACHED", {"request_id": req.id, "partner_id": partner.id})
+                add_segment(
+                    partner.id,
+                    "pickup",
+                    now_s,
+                    now_s + eta_s,
+                    (partner.lat, partner.lon),
+                    (req.pickup_lat, req.pickup_lon),
+                    req.id,
+                )
             else:
                 req.rejected_partner_ids.add(partner.id)
                 req.status = "waiting"
@@ -353,7 +426,7 @@ def run_simulation(
             req = request_map[ev.payload["request_id"]]
             partner = partner_map[ev.payload["partner_id"]]
             pickup_wait = now_s - req.arrival_time_s
-            draw_rng = random.Random(hash((seed, req.id, "cancel")) & 0xFFFFFFFF)
+            draw_rng = random.Random(_stable_seed(seed, req.id, "cancel"))
             wait_canc_risk = partner.cancellation_prob + (0.12 if pickup_wait > req.max_wait_seconds else 0.0)
             if draw_rng.random() < wait_canc_risk or req.status in ("cancelled", "expired"):
                 req.status = "cancelled"
@@ -398,6 +471,15 @@ def run_simulation(
                     trip_s=trip_s,
                 )
                 push(now_s + trip_s, "TRIP_COMPLETED", {"request_id": req.id, "partner_id": partner.id})
+                add_segment(
+                    partner.id,
+                    "trip",
+                    now_s,
+                    now_s + trip_s,
+                    (req.pickup_lat, req.pickup_lon),
+                    (req.dropoff_lat, req.dropoff_lon),
+                    req.id,
+                )
 
         elif ev.event_type == "TRIP_COMPLETED":
             req = request_map[ev.payload["request_id"]]
@@ -461,23 +543,65 @@ def run_simulation(
             )
             for act in new_actions:
                 incentive_actions.append(act)
-                if act.repositioned:
+                if act.repositioned and act.target_lat is not None and act.target_lon is not None:
                     total_incentive_cost += act.bonus_amount
+                    mover = partner_map[act.partner_id]
+                    travel_s = estimate_travel_seconds(
+                        mover.lat,
+                        mover.lon,
+                        mover.zone_id,
+                        act.target_lat,
+                        act.target_lon,
+                        act.zone_id,
+                        zones,
+                        speed_multiplier=mover.speed_multiplier,
+                    )
+                    add_segment(
+                        mover.id,
+                        "reposition",
+                        now_s,
+                        now_s + travel_s,
+                        (mover.lat, mover.lon),
+                        (act.target_lat, act.target_lon),
+                    )
+                    mover.status = "repositioning"
+                    push(
+                        now_s + travel_s,
+                        "REPOSITION_ARRIVED",
+                        {
+                            "partner_id": mover.id,
+                            "zone_id": act.zone_id,
+                            "lat": act.target_lat,
+                            "lon": act.target_lon,
+                        },
+                    )
                     log_event(
                         now_s,
                         "INCENTIVE_REPOSITION",
                         act.partner_id,
                         act.zone_id,
-                        f"{act.partner_id} repositioned to {zones[act.zone_id].name} for ₹{act.bonus_amount:.0f} bonus",
+                        f"{act.partner_id} heads to {zones[act.zone_id].name} for a ₹{act.bonus_amount:.0f} bonus "
+                        f"({round(travel_s / 60, 1)} min drive)",
                         bonus=act.bonus_amount,
                     )
 
+        elif ev.event_type == "REPOSITION_ARRIVED":
+            mover = partner_map[ev.payload["partner_id"]]
+            if mover.status == "repositioning":
+                mover.lat = float(ev.payload["lat"])
+                mover.lon = float(ev.payload["lon"])
+                mover.zone_id = str(ev.payload["zone_id"])
+                mover.status = "available"
+                mover.last_state_change_s = now_s
+
+    end_s = max(duration_s, last_event_s)
     for partner in partners:
+        partner.online_time_s = end_s
         if partner.status in ("en_route_pickup", "on_trip"):
-            partner.busy_time_s += max(0.0, duration_s - partner.last_state_change_s)
+            partner.busy_time_s += max(0.0, end_s - partner.last_state_change_s)
 
     metrics = compute_simulation_metrics(
-        duration_seconds=duration_s,
+        duration_seconds=end_s,
         requests=requests,
         partners=partners,
         zones=zones,
@@ -503,6 +627,8 @@ def run_simulation(
                 "label": z.label,
                 "lat": z.lat,
                 "lon": z.lon,
+                "radius_km": z.radius_km,
+                "base_speed_kmh": z.base_speed_kmh,
                 "congestion_factor": z.congestion_factor,
                 "neighbors": list(z.neighbors),
             }
@@ -514,6 +640,9 @@ def run_simulation(
                 "zone_id": p.zone_id,
                 "lat": p.lat,
                 "lon": p.lon,
+                "start_lat": start_positions[p.id][0],
+                "start_lon": start_positions[p.id][1],
+                "start_zone_id": start_positions[p.id][2],
                 "vehicle_type": p.vehicle_type,
                 "status": p.status,
                 "busy_time_s": round(p.busy_time_s, 1),
@@ -521,6 +650,7 @@ def run_simulation(
             }
             for p in partners
         ],
+        "segments": segments,
         "requests_sample": [
             {
                 "id": r.id,
@@ -542,7 +672,7 @@ def run_simulation(
                 "match_partner_lon": r.match_partner_lon,
                 "match_partner_zone_id": r.match_partner_zone_id,
             }
-            for r in requests[:120]
+            for r in requests[:400]
         ],
         "event_log": [
             {
@@ -554,7 +684,7 @@ def run_simulation(
                 "message": e.message,
                 "details": e.details,
             }
-            for e in event_log[:250]
+            for e in event_log[:900]
         ],
         "incentive_actions": [
             {
