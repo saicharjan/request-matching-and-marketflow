@@ -5,10 +5,10 @@ export function SimulatedProxyBadge({
 }) {
   return (
     <span
-      title="Generated demonstration estimate — not verified real-world performance or navigation ETA"
-      className="inline-flex items-center gap-1.5 rounded border border-[#DFDCD2] bg-[#F6F5F0] px-2 py-0.5 font-mono text-[10px] font-medium text-[#5C6068]"
+      title="Synthetic demonstration proxy, not live commercial telemetry."
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#94A3B8]"
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-[#C2410C]" />
+      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
       {label}
     </span>
   );

@@ -633,6 +633,8 @@ export function CityZoneMap({
       });
 
       mapRef.current = mapInstance;
+    }).catch(() => {
+      // gracefully ignore MapLibre load failure in unsupported environments
     });
 
     return () => {
@@ -648,17 +650,22 @@ export function CityZoneMap({
   // Switch basemap cleanly and re-attach GeoJSON overlays
   const initialBasemapDone = useRef(false);
   useEffect(() => {
+    if (!mapReady) return;
     if (!initialBasemapDone.current) {
       initialBasemapDone.current = true;
       return;
     }
     const map = mapRef.current;
     if (!map) return;
-    map.setStyle(buildBasemapStyle(basemap));
-    map.once("style.load", () => {
+    const onStyleLoad = () => {
       installOverlayLayers(map);
-    });
-  }, [basemap]);
+    };
+    map.setStyle(buildBasemapStyle(basemap));
+    map.once("style.load", onStyleLoad);
+    return () => {
+      map.off("style.load", onStyleLoad);
+    };
+  }, [basemap, mapReady]);
 
   // Push live GeoJSON updates whenever simulation state or playback clock changes
   useEffect(() => {
@@ -734,7 +741,7 @@ export function CityZoneMap({
   const activeRouteCount = geoData.routes.features.length;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#CBD5E1] bg-[#0B1120] shadow-sm">
+    <div className="relative overflow-hidden rounded-2xl border border-white/[0.12] bg-[#05070C] shadow-2xl">
       {/* Real Satellite / Vector Interactive Canvas */}
       <div ref={containerRef} className={`w-full ${heightClass}`} />
 

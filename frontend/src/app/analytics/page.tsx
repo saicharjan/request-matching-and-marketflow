@@ -1,7 +1,9 @@
 "use client";
 
+import { motion } from "framer-motion";
+import { AlertCircle, ArrowRight, ArrowUpRight, BarChart3, RefreshCw, Shield } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { MetricCard } from "@/components/MetricCard";
 import { isAdminAuthenticated } from "@/lib/admin";
@@ -43,6 +45,21 @@ type RunSummary = {
   metrics: SimulationMetrics;
 };
 
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+function subscribeAdmin(onStoreChange: () => void) {
+  window.addEventListener("marketflow-admin-changed", onStoreChange);
+  return () => window.removeEventListener("marketflow-admin-changed", onStoreChange);
+}
+
+function getAdminSnapshot() {
+  return isAdminAuthenticated();
+}
+
+function getAdminServerSnapshot() {
+  return false;
+}
+
 function mergeRuns(serverRuns: RunSummary[]): RunSummary[] {
   let clientRuns: RunSummary[] = [];
   try {
@@ -71,10 +88,17 @@ function mergeRuns(serverRuns: RunSummary[]): RunSummary[] {
 export default function AnalyticsPage() {
   const [proc, setProc] = useState<ProcurementAnalytics | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isAdmin = useSyncExternalStore(
+    subscribeAdmin,
+    getAdminSnapshot,
+    getAdminServerSnapshot
+  );
 
   async function refreshAll() {
+    setRefreshing(true);
     setError(null);
     try {
       const [pRes, rRes] = await Promise.all([
@@ -85,14 +109,12 @@ export default function AnalyticsPage() {
       setRuns(mergeRuns(rRes.runs));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load benchmarks.");
+    } finally {
+      setRefreshing(false);
     }
   }
 
   useEffect(() => {
-    const sync = () => setIsAdmin(isAdminAuthenticated());
-    sync();
-    window.addEventListener("marketflow-admin-changed", sync);
-
     let active = true;
     Promise.all([
       apiFetch<ProcurementAnalytics>("/api/v1/procurement/analytics"),
@@ -106,21 +128,32 @@ export default function AnalyticsPage() {
       .catch((err) => {
         if (!active) return;
         setError(err instanceof Error ? err.message : "Failed to load benchmarks.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
-      window.removeEventListener("marketflow-admin-changed", sync);
     };
   }, []);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E3E8EF] pb-4">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: EASE }}
+      className="space-y-8"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#0B1120] sm:text-4xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-[#94A3B8]">
+            <BarChart3 className="size-3.5 text-[#60A5FA]" strokeWidth={1.75} />
+            <span>Public NCR Benchmarks</span>
+          </div>
+          <h1 className="mt-3 font-display text-3xl font-semibold text-[#F8FAFC] sm:text-4xl">
             Marketplace Performance Benchmarks
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#94A3B8]">
             Aggregate quality, latency, and dispatch efficiency benchmarks across Delhi NCR. Raw customer logs and data exports are restricted to the Admin Console.
           </p>
         </div>
@@ -128,33 +161,54 @@ export default function AnalyticsPage() {
           <button
             type="button"
             onClick={() => void refreshAll()}
-            className="mf-btn-secondary px-3.5 py-2 text-xs font-semibold"
+            disabled={refreshing}
+            className="mf-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
           >
-            Refresh Benchmarks
+            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} strokeWidth={1.75} />
+            <span>{refreshing ? "Refreshing..." : "Refresh Benchmarks"}</span>
           </button>
           <Link
             href="/admin"
-            className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
+            className="mf-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
           >
+            <Shield className="size-3.5" strokeWidth={1.75} />
             <span>{isAdmin ? "Open Admin Console" : "Admin Sign-In for Export"}</span>
-            <span aria-hidden="true">→</span>
+            <ArrowRight className="size-3.5" strokeWidth={1.75} />
           </Link>
         </div>
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
-          {error}
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-300"
+        >
+          <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} />
+          <span>{error}</span>
         </div>
       ) : null}
 
-      {proc ? (
-        <section className="space-y-3 mf-fade-up">
+      {loading && !proc ? (
+        <section className="space-y-4">
+          <div className="h-5 w-72 rounded-md bg-white/[0.04]" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="mf-panel h-28 bg-white/[0.02]" />
+            ))}
+          </div>
+        </section>
+      ) : proc ? (
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.05, ease: EASE }}
+          className="space-y-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#0B1120]">
+            <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
               Engine 01 · B2B RFQ Qualification &amp; Supplier Ranking
             </h2>
-            <span className="rounded-full bg-[#F1F5F9] px-3 py-0.5 font-mono text-[11px] font-medium text-[#475569]">
+            <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-medium text-[#94A3B8]">
               25 Delhi NCR Evaluation Profiles
             </span>
           </div>
@@ -184,73 +238,102 @@ export default function AnalyticsPage() {
               accent="amber"
             />
           </div>
-        </section>
+        </motion.section>
       ) : null}
 
-      <section className="mf-panel p-6 space-y-4 mf-fade-up mf-stagger-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <motion.section
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: 0.1, ease: EASE }}
+        className="mf-panel space-y-5 p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[#0B1120]">
+            <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
               Engine 02 · Delhi NCR Dispatch Simulation Runs ({runs.length})
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="mt-1 text-xs text-[#94A3B8]">
               Baseline seed-42 benchmarks plus any simulations run in your current browser session.
             </p>
           </div>
-          <Link href="/dispatch" className="text-xs font-semibold text-[#2563EB] hover:underline">
-            Run New NCR Scenario →
+          <Link
+            href="/dispatch"
+            className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1.5 text-xs font-medium text-blue-300 transition-colors hover:bg-blue-500/25"
+          >
+            <span>Run New NCR Scenario</span>
+            <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
           </Link>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#E3E8EF] font-mono text-[11px] uppercase text-[#64748B]">
-                <th className="py-2.5 pr-3">Run ID</th>
-                <th className="py-2.5 pr-3">Origin</th>
-                <th className="py-2.5 pr-3">NCR Scenario</th>
-                <th className="py-2.5 pr-3">Strategy</th>
-                <th className="py-2.5 pr-3">Seed</th>
-                <th className="py-2.5 pr-3">Completion</th>
-                <th className="py-2.5 pr-3">Mean ETA</th>
-                <th className="py-2.5 pr-3">p95 Wait</th>
-                <th className="py-2.5">Fleet Util.</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
-              {runs.map((r) => (
-                <tr key={r.run_id} className="transition-colors hover:bg-[#F8FAFC]">
-                  <td className="py-2.5 pr-3 font-mono font-semibold text-[#2563EB]">{r.run_id}</td>
-                  <td className="py-2.5 pr-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                        r.source === "live"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-[#F1F5F9] text-[#64748B]"
-                      }`}
-                    >
-                      {r.source ?? "baseline"}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-3 font-medium text-[#0B1120]">{r.scenario_name}</td>
-                  <td className="py-2.5 pr-3 font-mono capitalize">{r.algorithm}</td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums">{r.seed}</td>
-                  <td className="py-2.5 pr-3 font-mono font-semibold tabular-nums text-[#059669]">
-                    {(r.metrics.match_completion_rate * 100).toFixed(1)}%
-                  </td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums">{r.metrics.avg_pickup_eta_s}s</td>
-                  <td className="py-2.5 pr-3 font-mono font-semibold tabular-nums text-[#EA580C]">
-                    {r.metrics.p95_pickup_wait_s}s
-                  </td>
-                  <td className="py-2.5 font-mono tabular-nums">
-                    {(r.metrics.driver_utilisation * 100).toFixed(1)}%
-                  </td>
+        {loading && runs.length === 0 ? (
+          <div className="h-44 rounded-xl border border-white/[0.08] bg-white/[0.02]" />
+        ) : runs.length === 0 ? (
+          <div className="rounded-xl border border-white/[0.08] bg-[#0B101C]/70 py-10 text-center text-xs text-[#64748B]">
+            No dispatch simulation benchmarks recorded yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.08] font-mono text-[11px] text-[#64748B]">
+                  <th className="py-3 pr-4 font-medium">Run ID</th>
+                  <th className="py-3 pr-4 font-medium">Origin</th>
+                  <th className="py-3 pr-4 font-medium">NCR Scenario</th>
+                  <th className="py-3 pr-4 font-medium">Strategy</th>
+                  <th className="py-3 pr-4 font-medium">Seed</th>
+                  <th className="py-3 pr-4 font-medium">Completion</th>
+                  <th className="py-3 pr-4 font-medium">Mean ETA</th>
+                  <th className="py-3 pr-4 font-medium">p95 Wait</th>
+                  <th className="py-3 font-medium">Fleet Util.</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {runs.map((r) => (
+                  <tr key={r.run_id} className="transition-colors hover:bg-white/[0.03]">
+                    <td className="py-3 pr-4 font-mono font-semibold text-[#60A5FA]">{r.run_id}</td>
+                    <td className="py-3 pr-4">
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          r.source === "live"
+                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                            : "border-white/[0.08] bg-white/[0.04] text-[#94A3B8]"
+                        }`}
+                      >
+                        {r.source ?? "baseline"}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-4 font-medium text-[#F8FAFC]">{r.scenario_name}</td>
+                    <td className="py-3 pr-4">
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium capitalize ${
+                          r.algorithm === "batched"
+                            ? "border-blue-400/30 bg-blue-500/15 text-blue-300"
+                            : "border-amber-400/30 bg-amber-500/15 text-amber-300"
+                        }`}
+                      >
+                        {r.algorithm}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-4 font-mono tabular-nums text-[#94A3B8]">{r.seed}</td>
+                    <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-emerald-300">
+                      {(r.metrics.match_completion_rate * 100).toFixed(1)}%
+                    </td>
+                    <td className="py-3 pr-4 font-mono tabular-nums text-[#E2E8F0]">
+                      {r.metrics.avg_pickup_eta_s}s
+                    </td>
+                    <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-amber-300">
+                      {r.metrics.p95_pickup_wait_s}s
+                    </td>
+                    <td className="py-3 font-mono tabular-nums text-[#E2E8F0]">
+                      {(r.metrics.driver_utilisation * 100).toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </motion.section>
+    </motion.div>
   );
 }

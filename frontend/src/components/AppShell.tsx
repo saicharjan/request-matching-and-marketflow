@@ -1,12 +1,14 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Lock, LockOpen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ScrollProgressBar } from "@/components/MotionPrimitives";
 import { isAdminAuthenticated } from "@/lib/admin";
 import { getStoredUser, type AuthUser } from "@/lib/auth";
+import { resetScrollForRoute, startScroll } from "@/lib/scroll-engine";
 import { trackEvent } from "@/lib/telemetry";
 
 const NAV_ITEMS = [
@@ -21,6 +23,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [istClock, setIstClock] = useState("");
+
+  // Start the shared Lenis + single rAF scroll loop once
+  useEffect(() => {
+    return startScroll();
+  }, []);
 
   useEffect(() => {
     const syncAuth = () => setUser(getStoredUser());
@@ -35,22 +43,42 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Live Delhi NCR (IST) telemetry clock
   useEffect(() => {
+    const updateClock = () => {
+      const t = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date());
+      setIstClock(`${t} IST`);
+    };
+    updateClock();
+    const id = window.setInterval(updateClock, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    resetScrollForRoute();
     trackEvent("page_view", pathname);
   }, [pathname]);
 
+  const isLanding = pathname === "/";
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FB] text-[#0B1120]">
+    <div className="min-h-screen flex flex-col bg-[#05070C] text-[#F8FAFC]">
       <ScrollProgressBar />
-      <header className="sticky top-0 z-40 border-b border-[#E3E8EF] bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
-          <div className="flex items-center gap-6">
+
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#05070C]/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4 px-4 sm:px-8">
+          <div className="flex items-center gap-7">
             <Link href="/" className="group flex items-center gap-2.5 py-3.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B1120] text-white shadow-xs transition-transform duration-200 group-hover:scale-105">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#0F172A] shadow-xs transition-transform duration-200 group-hover:scale-105 group-hover:border-[#3B82F6]/60">
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                   <circle cx="5" cy="10" r="2.3" fill="#60A5FA" />
                   <circle cx="15" cy="5.5" r="2.1" fill="#34D399" />
-                  <circle cx="15" cy="14.5" r="2.1" fill="#FB923C" />
+                  <circle cx="15" cy="14.5" r="2.1" fill="#F59E0B" />
                   <path
                     d="M7.2 9.2L12.8 6.4M7.2 10.8L12.8 13.6"
                     stroke="#F8FAFC"
@@ -59,13 +87,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                   />
                 </svg>
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-[16px] font-bold tracking-tight text-[#0B1120]">
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-display text-[17px] font-semibold tracking-tight text-white">
                   MarketFlow
                 </span>
-                <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 font-mono text-[10px] font-medium text-[#475569]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
-                  Delhi NCR
+                <span className="hidden lg:inline-flex items-center gap-1.5 font-mono text-[10.5px] text-[#94A3B8]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  Delhi NCR {istClock ? `· ${istClock}` : ""}
                 </span>
               </div>
             </Link>
@@ -78,10 +106,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`relative whitespace-nowrap px-3 py-4 text-[13px] font-medium transition-colors ${
-                      active
-                        ? "text-[#0B1120]"
-                        : "text-[#64748B] hover:text-[#0B1120]"
+                    className={`relative whitespace-nowrap px-3.5 py-4 text-[13px] font-medium transition-colors ${
+                      active ? "text-white" : "text-[#94A3B8] hover:text-white"
                     }`}
                   >
                     {item.label}
@@ -89,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <motion.span
                         layoutId="mf-nav-indicator"
                         transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                        className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#2563EB]"
+                        className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-[#3B82F6]"
                       />
                     ) : null}
                   </Link>
@@ -101,34 +127,27 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2.5 py-2">
             <Link
               href="/admin"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                 pathname.startsWith("/admin")
-                  ? "border-[#0B1120] bg-[#0B1120] text-white"
+                  ? "border-[#3B82F6] bg-[#2563EB]/20 text-white"
                   : isAdmin
-                  ? "border-[#059669]/35 bg-[#ECFDF5] text-[#059669] hover:bg-[#D1FAE5]"
-                  : "border-[#E3E8EF] bg-white text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0B1120]"
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                  : "border-white/12 bg-white/[0.03] text-[#94A3B8] hover:border-white/25 hover:text-white"
               }`}
               title="Platform Owner Admin Console"
             >
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
+              {isAdmin ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
               <span>{isAdmin ? "Admin Unlocked" : "Admin"}</span>
             </Link>
 
             <Link
               href="/auth"
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                 pathname.startsWith("/auth")
-                  ? "bg-[#2563EB] text-white shadow-xs"
+                  ? "bg-[#2563EB] text-white"
                   : user
-                  ? "border border-[#CBD5E1] bg-white text-[#0B1120] hover:bg-[#F1F5F9]"
-                  : "mf-btn-primary"
+                  ? "border border-white/15 bg-white/[0.06] text-white hover:bg-white/12"
+                  : "bg-[#F8FAFC] text-[#05070C] hover:bg-[#3B82F6] hover:text-white"
               }`}
             >
               {user ? user.full_name || user.email.split("@")[0] : "Sign In"}
@@ -137,34 +156,34 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1340px] flex-1 px-4 py-8 sm:px-8">
-        <motion.div
-          key={pathname}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {children}
-        </motion.div>
+      {/* No transform wrapper on main so sticky pinned stages work natively at 120fps */}
+      <main
+        className={
+          isLanding
+            ? "w-full flex-1"
+            : "mx-auto w-full max-w-[1380px] flex-1 px-4 py-8 sm:px-8"
+        }
+      >
+        {children}
       </main>
 
-      <footer className="border-t border-[#E3E8EF] bg-white py-5 text-xs text-[#64748B]">
-        <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-3 px-4 sm:px-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold text-[#0B1120]">MarketFlow NCR</span>
-            <span>·</span>
-            <span>
-              Delhi NCR Industrial Procurement &amp; Dispatch Allocation Platform
-            </span>
+      {!isLanding ? (
+        <footer className="border-t border-white/[0.08] bg-[#05070C] py-5 text-xs text-[#64748B]">
+          <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3 px-4 sm:px-8">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-display font-semibold text-white">MarketFlow NCR</span>
+              <span>·</span>
+              <span>Delhi NCR Industrial Procurement &amp; Dispatch Allocation Platform</span>
+            </div>
+            <div className="flex items-center gap-4 font-mono text-[11px]">
+              <span>Synthetic NCR catalog &amp; calibrated Haversine corridor ETAs</span>
+              <Link href="/backend-test" className="text-[#60A5FA] hover:underline">
+                API Status
+              </Link>
+            </div>
           </div>
-          <div className="flex items-center gap-4 font-mono text-[11px]">
-            <span>Data note: Synthetic NCR industrial catalog &amp; calibrated Haversine corridor ETAs</span>
-            <Link href="/backend-test" className="text-[#2563EB] hover:underline">
-              API Status
-            </Link>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      ) : null}
     </div>
   );
 }

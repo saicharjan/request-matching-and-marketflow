@@ -1,5 +1,24 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Building2,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Loader2,
+  MapPin,
+  MessageSquare,
+  Package,
+  RotateCcw,
+  Search,
+  Send,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { apiFetch } from "@/lib/api";
@@ -25,6 +44,19 @@ const DEFAULT_WEIGHTS: Record<string, number> = {
   quality: 0.10,
   reliability: 0.12,
 };
+
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+function stockBadgeClass(availability: string): string {
+  const norm = availability.toLowerCase();
+  if (norm.includes("in_stock") || norm === "available" || norm === "ready") {
+    return "border-emerald-400/30 bg-emerald-500/15 text-[#34D399]";
+  }
+  if (norm.includes("limited") || norm.includes("low") || norm.includes("made")) {
+    return "border-amber-400/30 bg-amber-500/15 text-[#FBBF24]";
+  }
+  return "border-white/10 bg-white/[0.05] text-[#94A3B8]";
+}
 
 export default function ProcurementPage() {
   const [input, setInput] = useState("Need 500 kg food-grade PP granules in Noida");
@@ -107,484 +139,816 @@ export default function ProcurementPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E3E8EF] pb-4">
-        <div>
-          <h1 className="font-display text-3xl font-semibold text-[#0B1120] sm:text-4xl">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div className="max-w-2xl">
+          <h1 className="font-display text-3xl font-semibold text-[#F8FAFC] sm:text-4xl">
             Delhi NCR B2B RFQ Matcher
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#94A3B8]">
             Qualify English, Hindi &amp; Hinglish buyer enquiries and rank eligible manufacturers across Bawana, Okhla, Noida, Mayapuri, Gurugram &amp; Faridabad.
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-[#E3E8EF] bg-[#F1F5F9] p-1 text-xs">
+        <div
+          role="tablist"
+          aria-label="Procurement workspace views"
+          className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] p-1 text-xs"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === "assistant"}
             onClick={() => setTab("assistant")}
-            className={`rounded-lg px-3.5 py-1.5 font-semibold transition ${
-              tab === "assistant"
-                ? "bg-white text-[#0B1120] shadow-xs"
-                : "text-[#64748B] hover:text-[#0B1120]"
+            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
+              tab === "assistant" ? "text-[#F8FAFC]" : "text-[#94A3B8] hover:text-[#F8FAFC]"
             }`}
           >
-            RFQ Assistant
+            {tab === "assistant" ? (
+              <motion.span
+                layoutId="procurement-tab-pill"
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                className="absolute inset-0 rounded-full border border-blue-400/30 bg-blue-500/15"
+              />
+            ) : null}
+            <MessageSquare size={15} strokeWidth={1.75} className="relative z-10" />
+            <span className="relative z-10">RFQ Assistant</span>
           </button>
+
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === "catalog"}
             onClick={() => setTab("catalog")}
-            className={`rounded-lg px-3.5 py-1.5 font-semibold transition ${
-              tab === "catalog"
-                ? "bg-white text-[#0B1120] shadow-xs"
-                : "text-[#64748B] hover:text-[#0B1120]"
+            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
+              tab === "catalog" ? "text-[#F8FAFC]" : "text-[#94A3B8] hover:text-[#F8FAFC]"
             }`}
           >
-            NCR Supplier Directory ({catalog.length})
+            {tab === "catalog" ? (
+              <motion.span
+                layoutId="procurement-tab-pill"
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                className="absolute inset-0 rounded-full border border-blue-400/30 bg-blue-500/15"
+              />
+            ) : null}
+            <Building2 size={15} strokeWidth={1.75} className="relative z-10" />
+            <span className="relative z-10">NCR Supplier Directory</span>
+            <span className="relative z-10 rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#94A3B8]">
+              {catalog.length}
+            </span>
           </button>
         </div>
       </div>
 
-      {tab === "assistant" ? (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Pane */}
-          <div className="space-y-5 lg:col-span-5">
-            <div className="mf-panel p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#0B1120]">
-                  Buyer Requirement
-                </h2>
-                {sessionId ? (
-                  <button
+      <AnimatePresence mode="wait">
+        {tab === "assistant" ? (
+          <motion.div
+            key="assistant"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: EASE_OUT }}
+            className="grid gap-6 lg:grid-cols-12"
+          >
+            {/* Left Pane */}
+            <div className="space-y-5 lg:col-span-5">
+              <div className="mf-panel p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Search size={15} strokeWidth={1.75} className="text-[#60A5FA]" />
+                    <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                      Buyer Requirement
+                    </h2>
+                  </div>
+                  {sessionId ? (
+                    <button
+                      type="button"
+                      onClick={resetConversation}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#60A5FA] transition-colors hover:text-[#93C5FD] focus-visible:outline-none focus-visible:underline"
+                    >
+                      <RotateCcw size={14} strokeWidth={1.75} />
+                      <span>New enquiry</span>
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {PRESET_PROMPTS.map((preset) => {
+                    const isSelected = input.trim() === preset.text;
+                    return (
+                      <motion.button
+                        key={preset.label}
+                        type="button"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.98 }}
+                        transition={{ type: "spring", stiffness: 450, damping: 30 }}
+                        onClick={() => {
+                          setInput(preset.text);
+                          void runMatch(preset.text, true);
+                        }}
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
+                          isSelected
+                            ? "border-blue-400/35 bg-blue-500/15 text-[#60A5FA]"
+                            : "border-white/10 bg-white/[0.04] text-[#94A3B8] hover:border-white/20 hover:bg-white/[0.07] hover:text-[#F8FAFC]"
+                        }`}
+                      >
+                        {preset.label}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label htmlFor="rfq-query-input" className="sr-only">
+                    Buyer requirement text
+                  </label>
+                  <textarea
+                    id="rfq-query-input"
+                    rows={3}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !loading) {
+                        e.preventDefault();
+                        void runMatch();
+                      }
+                    }}
+                    placeholder="Describe product, grade/specs, quantity, and Delhi NCR hub (e.g. 'Need 500 kg food-grade PP granules in Noida')..."
+                    className="mf-input w-full resize-none p-3.5 text-sm leading-relaxed"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <motion.button
                     type="button"
-                    onClick={resetConversation}
-                    className="text-xs font-medium text-[#2563EB] hover:underline"
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => void runMatch()}
+                    disabled={loading}
+                    className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
                   >
-                    New enquiry
-                  </button>
-                ) : null}
+                    {loading ? (
+                      <Loader2 size={15} strokeWidth={1.75} className="animate-spin" />
+                    ) : (
+                      <Send size={15} strokeWidth={1.75} />
+                    )}
+                    <span>
+                      {loading
+                        ? "Analyzing RFQ..."
+                        : sessionId
+                        ? "Send Follow-Up Reply"
+                        : "Find NCR Suppliers"}
+                    </span>
+                  </motion.button>
+
+                  {sessionId ? (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => void runMatch(undefined, true)}
+                      disabled={loading}
+                      className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs disabled:opacity-50"
+                    >
+                      <RotateCcw size={14} strokeWidth={1.75} />
+                      <span>Start Fresh</span>
+                    </motion.button>
+                  ) : null}
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {turns.length > 0 ? (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: EASE_OUT }}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-2 border-t border-white/[0.08] pt-3.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                          <span className="font-medium">Multi-turn thread</span>
+                          <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8]">
+                            {sessionId}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {turns.map((t, i) => (
+                            <motion.div
+                              key={`${i}-${t}`}
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.2, ease: EASE_OUT }}
+                              className="rounded-xl border border-white/[0.08] bg-[#05070C]/60 px-3 py-2 text-xs text-[#F8FAFC]"
+                            >
+                              <span className="mr-2 font-mono font-semibold text-[#60A5FA]">
+                                #{i + 1}
+                              </span>
+                              <span>{t}</span>
+                            </motion.div>
+                          ))}
+                        </div>
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {PRESET_PROMPTS.map((preset) => (
+              {/* Ranking Priority Sliders */}
+              <div className="mf-panel p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <SlidersHorizontal size={15} strokeWidth={1.75} className="text-[#60A5FA]" />
+                      <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                        Supplier Ranking Priorities
+                      </h2>
+                    </div>
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      Tune trade-offs between unit price, stock certainty &amp; fulfilment history.
+                    </p>
+                  </div>
                   <button
-                    key={preset.label}
                     type="button"
                     onClick={() => {
-                      setInput(preset.text);
-                      void runMatch(preset.text, true);
+                      setWeights(DEFAULT_WEIGHTS);
+                      if (result && turns.length > 0) {
+                        void runMatch(turns[turns.length - 1], false, DEFAULT_WEIGHTS);
+                      }
                     }}
-                    className="rounded-lg border border-[#E3E8EF] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#475569] transition hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#60A5FA] transition-colors hover:text-[#93C5FD] focus-visible:outline-none focus-visible:underline"
                   >
-                    {preset.label}
+                    <RotateCcw size={13} strokeWidth={1.75} />
+                    <span>Reset</span>
                   </button>
-                ))}
-              </div>
+                </div>
 
-              <textarea
-                rows={3}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Describe product, grade/specs, quantity, and Delhi NCR hub (e.g. 'Need 500 kg food-grade PP granules in Noida')..."
-                className="w-full rounded-xl border border-[#CBD5E1] bg-white p-3.5 text-sm text-[#0B1120] placeholder-[#94A3B8] transition focus:border-[#2563EB] focus:ring-3 focus:ring-[#2563EB]/15 focus:outline-none"
-              />
+                <div className="space-y-3 pt-1">
+                  {Object.entries(weights).map(([key, val]) => {
+                    const pct = Math.round((val / totalWeight) * 100);
+                    return (
+                      <div key={key} className="grid grid-cols-12 items-center gap-2.5 text-xs">
+                        <label
+                          htmlFor={`weight-${key}`}
+                          className="col-span-4 font-medium capitalize text-[#94A3B8]"
+                        >
+                          {key}
+                        </label>
+                        <input
+                          id={`weight-${key}`}
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.05"
+                          value={val}
+                          onChange={(e) =>
+                            setWeights((prev) => ({
+                              ...prev,
+                              [key]: parseFloat(e.target.value),
+                            }))
+                          }
+                          className="col-span-6"
+                        />
+                        <span
+                          className={`col-span-2 text-right font-mono text-[11px] font-medium tabular-nums ${
+                            pct > 0 ? "text-[#F8FAFC]" : "text-[#64748B]"
+                          }`}
+                        >
+                          {pct}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
 
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => void runMatch()}
-                  disabled={loading}
-                  className="mf-btn-accent px-4 py-2.5 text-xs font-semibold disabled:opacity-50"
-                >
-                  {loading ? "Analyzing RFQ..." : sessionId ? "Send Follow-Up Reply" : "Find NCR Suppliers"}
-                </button>
-                {sessionId ? (
-                  <button
+                {result ? (
+                  <motion.button
                     type="button"
-                    onClick={() => void runMatch(undefined, true)}
+                    whileTap={{ scale: 0.985 }}
+                    onClick={() => void runMatch("apply updated weights", false, weights)}
                     disabled={loading}
-                    className="mf-btn-secondary px-3.5 py-2.5 text-xs font-semibold"
+                    className="mf-btn-secondary inline-flex w-full items-center justify-center gap-2 py-2.5 text-xs font-medium disabled:opacity-50"
                   >
-                    Start Fresh
-                  </button>
+                    <SlidersHorizontal size={14} strokeWidth={1.75} />
+                    <span>Re-Rank Suppliers With New Priorities</span>
+                  </motion.button>
                 ) : null}
               </div>
+            </div>
 
-              {turns.length > 0 ? (
-                <div className="space-y-1.5 border-t border-[#E3E8EF] pt-3">
-                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-                    Multi-Turn Thread · {sessionId}
+            {/* Right Pane */}
+            <div className="space-y-5 lg:col-span-7">
+              <AnimatePresence>
+                {error ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-xl border border-rose-400/30 bg-rose-500/15 p-4 text-xs font-medium text-[#FB7185]"
+                  >
+                    <AlertCircle size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+                    <span>{error}</span>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
+              {loading ? (
+                <div className="space-y-4" aria-busy="true" aria-label="Analyzing RFQ">
+                  <div className="mf-panel p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex gap-2">
+                        <div className="h-6 w-24 animate-pulse rounded-full bg-white/[0.06]" />
+                        <div className="h-6 w-28 animate-pulse rounded-full bg-white/[0.06]" />
+                        <div className="h-6 w-28 animate-pulse rounded-full bg-white/[0.06]" />
+                      </div>
+                      <div className="h-6 w-24 animate-pulse rounded-full bg-white/[0.06]" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {[0, 1, 2, 3].map((idx) => (
+                        <div
+                          key={idx}
+                          className="h-16 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.03]"
+                        />
+                      ))}
+                    </div>
                   </div>
-                  {turns.map((t, i) => (
-                    <div
-                      key={`${i}-${t}`}
-                      className="rounded-lg border border-[#E3E8EF] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0B1120]"
-                    >
-                      <span className="mr-2 font-mono font-semibold text-[#2563EB]">
-                        #{i + 1}
-                      </span>
-                      {t}
+                  {[0, 1].map((cardIdx) => (
+                    <div key={cardIdx} className="mf-panel p-5 space-y-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-2">
+                          <div className="h-5 w-48 animate-pulse rounded-md bg-white/[0.06]" />
+                          <div className="h-3.5 w-64 animate-pulse rounded-md bg-white/[0.04]" />
+                        </div>
+                        <div className="space-y-2 text-right">
+                          <div className="ml-auto h-6 w-20 animate-pulse rounded-md bg-white/[0.06]" />
+                          <div className="ml-auto h-3.5 w-28 animate-pulse rounded-md bg-white/[0.04]" />
+                        </div>
+                      </div>
+                      <div className="h-2 w-full animate-pulse rounded-full bg-white/[0.06]" />
+                      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-white/[0.06] bg-[#05070C]/50 p-3 sm:grid-cols-4">
+                        {[0, 1, 2, 3].map((sigIdx) => (
+                          <div
+                            key={sigIdx}
+                            className="mx-auto h-8 w-16 animate-pulse rounded-md bg-white/[0.04]"
+                          />
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
-              ) : null}
-            </div>
-
-            {/* Ranking Priority Sliders */}
-            <div className="mf-panel p-5 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-bold text-[#0B1120]">
-                    Supplier Ranking Priorities
-                  </h2>
-                  <p className="text-xs text-[#64748B]">
-                    Tune trade-offs between unit price, stock certainty &amp; fulfilment history.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWeights(DEFAULT_WEIGHTS);
-                    if (result && turns.length > 0) {
-                      void runMatch(turns[turns.length - 1], false, DEFAULT_WEIGHTS);
-                    }
-                  }}
-                  className="text-xs font-medium text-[#2563EB] hover:underline"
+              ) : result ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
+                  className="space-y-5"
                 >
-                  Reset
-                </button>
-              </div>
+                  {/* 3-Stage Pipeline Indicator + Extracted Slots */}
+                  <div className="mf-panel p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                        {[
+                          { label: "1. NLU Parse", done: true },
+                          { label: "2. NCR & MOQ Gate", done: result.status !== "clarify" },
+                          { label: "3. 7-Factor Rank", done: result.status === "matches" },
+                        ].map((st) => (
+                          <span
+                            key={st.label}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+                              st.done
+                                ? "border-blue-400/30 bg-blue-500/15 text-[#60A5FA]"
+                                : "border-white/[0.08] bg-white/[0.03] text-[#64748B]"
+                            }`}
+                          >
+                            {st.done ? <Check size={12} strokeWidth={2} /> : null}
+                            <span>{st.label}</span>
+                          </span>
+                        ))}
+                      </div>
 
-              <div className="space-y-3 pt-1">
-                {Object.entries(weights).map(([key, val]) => {
-                  const pct = Math.round((val / totalWeight) * 100);
-                  return (
-                    <div key={key} className="grid grid-cols-12 items-center gap-2 text-xs">
-                      <span className="col-span-4 font-medium capitalize text-[#0B1120]">
-                        {key}
-                      </span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.05"
-                        value={val}
-                        onChange={(e) =>
-                          setWeights((prev) => ({
-                            ...prev,
-                            [key]: parseFloat(e.target.value),
-                          }))
-                        }
-                        className="col-span-6"
-                      />
-                      <span className="col-span-2 text-right font-mono text-[11px] tabular-nums text-[#475569]">
-                        {pct}%
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {result ? (
-                <button
-                  type="button"
-                  onClick={() => void runMatch("apply updated weights", false, weights)}
-                  disabled={loading}
-                  className="mf-btn-secondary w-full py-2 text-xs font-semibold"
-                >
-                  Re-Rank Suppliers With New Priorities
-                </button>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Right Pane */}
-          <div className="space-y-5 lg:col-span-7">
-            {error ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
-                {error}
-              </div>
-            ) : null}
-
-            {loading ? (
-              <div className="space-y-4">
-                <div className="mf-panel h-32 mf-skeleton" />
-                <div className="mf-panel h-44 mf-skeleton" />
-              </div>
-            ) : result ? (
-              <>
-                {/* Animated 4-Stage Pipeline Indicator + Extracted Slots */}
-                <div className="mf-panel mf-fade-up p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                      {[
-                        { label: "1. NLU Parse", done: true },
-                        { label: "2. NCR & MOQ Gate", done: result.status !== "clarify" },
-                        { label: "3. 7-Factor Rank", done: result.status === "matches" },
-                      ].map((st) => (
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#94A3B8]">
+                        <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[#F8FAFC]">
+                          {result.extracted.language.toUpperCase()}
+                        </span>
+                        <span className="inline-flex items-center gap-1 tabular-nums text-[#64748B]">
+                          <Clock size={12} strokeWidth={1.75} />
+                          <span>{result.latency_ms} ms</span>
+                        </span>
                         <span
-                          key={st.label}
-                          className={`rounded-full px-2.5 py-0.5 ${
-                            st.done
-                              ? "bg-[#EFF6FF] text-[#2563EB]"
-                              : "bg-[#F1F5F9] text-[#94A3B8]"
+                          className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                            result.status === "matches"
+                              ? "border-emerald-400/30 bg-emerald-500/15 text-[#34D399]"
+                              : result.status === "clarify"
+                              ? "border-amber-400/30 bg-amber-500/15 text-[#FBBF24]"
+                              : "border-rose-400/30 bg-rose-500/15 text-[#FB7185]"
                           }`}
                         >
-                          {st.label}
+                          {result.status === "matches"
+                            ? `${result.matches.length} Eligible`
+                            : result.status === "clarify"
+                            ? "Needs Clarification"
+                            : "No Eligible Match"}
                         </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {[
+                        {
+                          label: "Product",
+                          value: result.extracted.product_name ?? "Missing",
+                          missing: !result.extracted.product_name,
+                        },
+                        {
+                          label: "Specifications",
+                          value: result.extracted.specs.length
+                            ? result.extracted.specs.join(", ")
+                            : "Standard",
+                          missing: false,
+                        },
+                        {
+                          label: "Normalized qty",
+                          value:
+                            result.extracted.quantity !== null
+                              ? `${result.extracted.quantity.toLocaleString()} ${result.extracted.unit ?? ""}`.trim()
+                              : "Missing",
+                          missing: result.extracted.quantity === null,
+                        },
+                        {
+                          label: "NCR hub",
+                          value: result.extracted.city ?? "Missing",
+                          missing: !result.extracted.city,
+                        },
+                      ].map((slot) => (
+                        <div
+                          key={slot.label}
+                          className={`rounded-xl border p-3 ${
+                            slot.missing
+                              ? "border-amber-400/30 bg-amber-500/10"
+                              : "border-white/[0.08] bg-[#05070C]/60"
+                          }`}
+                        >
+                          <div className="text-[11px] font-medium text-[#64748B]">
+                            {slot.label}
+                          </div>
+                          <div
+                            className={`mt-1 font-mono text-xs font-semibold ${
+                              slot.missing ? "text-[#FBBF24]" : "text-[#F8FAFC]"
+                            }`}
+                          >
+                            {slot.value}
+                          </div>
+                        </div>
                       ))}
                     </div>
-                    <div className="flex items-center gap-2 font-mono text-[11px] text-[#64748B]">
-                      <span>{result.extracted.language.toUpperCase()}</span>
-                      <span>·</span>
-                      <span>{result.latency_ms} ms</span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                          result.status === "matches"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : result.status === "clarify"
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-rose-50 text-rose-700"
-                        }`}
-                      >
-                        {result.status === "matches"
-                          ? `${result.matches.length} Eligible`
-                          : result.status === "clarify"
-                          ? "Needs Clarification"
-                          : "No Eligible Match"}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {[
-                      ["Product", result.extracted.product_name ?? "Missing"],
-                      ["Specifications", result.extracted.specs.length ? result.extracted.specs.join(", ") : "Standard"],
-                      [
-                        "Normalized Qty",
-                        result.extracted.quantity !== null
-                          ? `${result.extracted.quantity.toLocaleString()} ${result.extracted.unit ?? ""}`
-                          : "Missing",
-                      ],
-                      ["NCR Hub", result.extracted.city ?? "Missing"],
-                    ].map(([k, v]) => (
-                      <div key={k} className="rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-                          {k}
-                        </div>
-                        <div className="mt-1 font-mono text-xs font-semibold text-[#0B1120]">
-                          {v}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {result.question ? (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900">
-                      <span className="font-semibold">Follow-up required: </span>
-                      {result.question}
-                    </div>
-                  ) : null}
-
-                  {result.diagnostic ? (
-                    <div className="rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-sm text-rose-900">
-                      <span className="font-semibold">Eligibility blocker: </span>
-                      {result.diagnostic}
-                    </div>
-                  ) : null}
-                </div>
-
-                {/* Ranked Supplier Shortlist */}
-                {result.matches.length > 0 ? (
-                  <div className="space-y-3.5">
-                    {result.matches.map((m, idx) => {
-                      const showBreakdown = expandedBreakdownId === m.id;
-                      return (
-                        <div
-                          key={m.id}
-                          className={`mf-panel mf-panel-interactive mf-fade-up p-5 space-y-4 mf-stagger-${Math.min(4, idx + 1)}`}
+                    <AnimatePresence initial={false}>
+                      {result.question ? (
+                        <motion.div
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-500/15 px-4 py-3 text-sm text-[#F8FAFC]"
                         >
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <div className="flex items-center gap-2.5">
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#EFF6FF] font-mono text-xs font-bold text-[#2563EB]">
-                                  {idx + 1}
-                                </span>
-                                <h3 className="text-base font-bold text-[#0B1120]">
-                                  {m.name}
-                                </h3>
-                                <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[11px] text-[#475569]">
-                                  {m.city}
-                                </span>
-                              </div>
-                              <p className="mt-1 text-xs text-[#64748B]">
-                                {m.product_name} · {m.specs.join(", ")} · MOQ {m.moq.toLocaleString()}–{m.capacity.toLocaleString()} {m.unit}
-                              </p>
-                            </div>
-
-                            <div className="text-right">
-                              <div className="font-mono text-2xl font-bold text-[#0B1120]">
-                                <AnimatedNumber value={m.score * 100} decimals={1} />
-                                <span className="text-xs font-normal text-[#94A3B8]"> / 100</span>
-                              </div>
-                              <div className="font-mono text-xs font-medium text-[#475569]">
-                                ₹{m.unit_price.toLocaleString()}/{m.unit} · {m.lead_time_days}d NCR delivery
-                              </div>
-                            </div>
+                          <AlertTriangle
+                            size={16}
+                            strokeWidth={1.75}
+                            className="mt-0.5 shrink-0 text-[#FBBF24]"
+                          />
+                          <div>
+                            <span className="font-semibold text-[#FBBF24]">
+                              Follow-up required:{" "}
+                            </span>
+                            <span>{result.question}</span>
                           </div>
+                        </motion.div>
+                      ) : null}
 
-                          {/* Animated Composite Score Bar */}
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#059669] transition-[width] duration-700 ease-out"
-                              style={{ width: `${Math.min(100, m.score * 100)}%` }}
-                            />
+                      {result.diagnostic ? (
+                        <motion.div
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          className="flex items-start gap-2.5 rounded-xl border border-rose-400/30 bg-rose-500/15 px-4 py-3 text-sm text-[#F8FAFC]"
+                        >
+                          <AlertCircle
+                            size={16}
+                            strokeWidth={1.75}
+                            className="mt-0.5 shrink-0 text-[#FB7185]"
+                          />
+                          <div>
+                            <span className="font-semibold text-[#FB7185]">
+                              Eligibility blocker:{" "}
+                            </span>
+                            <span>{result.diagnostic}</span>
                           </div>
-
-                          {/* 4 Key Operational Signals */}
-                          <div className="grid grid-cols-4 gap-2 rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3 text-center text-xs">
-                            <div>
-                              <div className="text-[10px] font-medium text-[#64748B]">Stock Status</div>
-                              <div className="mt-0.5 font-mono font-semibold capitalize text-[#0B1120]">
-                                {m.availability.replace(/_/g, " ")}
-                              </div>
-                            </div>
-                            <div>
-                              <div className="text-[10px] font-medium text-[#64748B]">Reply Est.</div>
-                              <div className="mt-0.5 font-mono font-semibold text-[#2563EB]">
-                                {(m.response_probability * 100).toFixed(0)}%
-                              </div>
-                            </div>
-                            <div>
-                              <div className="text-[10px] font-medium text-[#64748B]">Grade Quality</div>
-                              <div className="mt-0.5 font-mono font-semibold text-[#0B1120]">
-                                {(m.quality * 100).toFixed(0)}%
-                              </div>
-                            </div>
-                            <div>
-                              <div className="text-[10px] font-medium text-[#64748B]">Fulfilment Rel.</div>
-                              <div className="mt-0.5 font-mono font-semibold text-[#059669]">
-                                {(m.reliability * 100).toFixed(0)}%
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap gap-1.5">
-                              {m.reasons.map((r) => (
-                                <span
-                                  key={r}
-                                  className="rounded-md border border-[#E3E8EF] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#475569]"
-                                >
-                                  {r}
-                                </span>
-                              ))}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setExpandedBreakdownId(showBreakdown ? null : m.id)}
-                              className="font-mono text-[11px] font-medium text-[#2563EB] hover:underline"
-                            >
-                              {showBreakdown ? "Hide math ↑" : "Score breakdown ↓"}
-                            </button>
-                          </div>
-
-                          {showBreakdown ? (
-                            <div className="mf-fade-up grid grid-cols-2 gap-2 rounded-xl border border-[#E3E8EF] bg-[#F8FAFC] p-3 font-mono text-[11px] sm:grid-cols-4">
-                              {Object.entries(m.score_breakdown).map(([k, pts]) => (
-                                <div key={k} className="flex items-center justify-between rounded bg-white px-2 py-1 border border-[#E3E8EF]">
-                                  <span className="capitalize text-[#64748B]">{k}</span>
-                                  <span className="font-semibold text-[#0B1120]">+{(pts * 100).toFixed(1)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : null}
-
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E3E8EF] pt-3">
-                            <div className="flex gap-2">
-                              {(["quoted", "accepted", "rejected"] as const).map((action) => (
-                                <button
-                                  key={action}
-                                  type="button"
-                                  onClick={() => void sendFeedback(m.id, action)}
-                                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
-                                    feedbackLog[m.id] === action
-                                      ? "bg-[#0B1120] text-white"
-                                      : "mf-btn-secondary"
-                                  }`}
-                                >
-                                  {action === "quoted" ? "Request Quote" : action}
-                                </button>
-                              ))}
-                            </div>
-                            {feedbackLog[m.id] ? (
-                              <span className="font-mono text-xs font-semibold text-[#059669]">
-                                ✓ Saved ({feedbackLog[m.id]})
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                      );
-                    })}
+                        </motion.div>
+                      ) : null}
+                    </AnimatePresence>
                   </div>
-                ) : null}
-              </>
-            ) : (
-              <div className="mf-panel flex h-80 flex-col items-center justify-center p-8 text-center">
-                <div className="rounded-full bg-[#EFF6FF] px-3 py-1 font-mono text-xs font-semibold text-[#2563EB]">
-                  Ready for RFQ
+
+                  {/* Ranked Supplier Shortlist */}
+                  {result.matches.length > 0 ? (
+                    <div className="space-y-4">
+                      {result.matches.map((m, idx) => {
+                        const showBreakdown = expandedBreakdownId === m.id;
+                        const currentFeedback = feedbackLog[m.id];
+                        return (
+                          <motion.article
+                            key={m.id}
+                            layout
+                            initial={{ opacity: 0, y: 14 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{
+                              layout: { type: "spring", stiffness: 360, damping: 32 },
+                              opacity: { duration: 0.28, delay: Math.min(idx, 5) * 0.04 },
+                              y: {
+                                duration: 0.34,
+                                delay: Math.min(idx, 5) * 0.04,
+                                ease: EASE_OUT,
+                              },
+                            }}
+                            className="mf-panel mf-panel-interactive p-5 space-y-4"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <span
+                                    className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-xs font-semibold tabular-nums ${
+                                      idx === 0
+                                        ? "border-blue-400/40 bg-blue-500/15 text-[#60A5FA]"
+                                        : "border-white/10 bg-white/[0.05] text-[#94A3B8]"
+                                    }`}
+                                  >
+                                    {idx + 1}
+                                  </span>
+                                  <h3 className="font-display text-base font-semibold text-[#F8FAFC]">
+                                    {m.name}
+                                  </h3>
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[11px] text-[#94A3B8]">
+                                    <MapPin size={11} strokeWidth={1.75} className="text-[#64748B]" />
+                                    <span>{m.city}</span>
+                                  </span>
+                                </div>
+                                <p className="mt-1.5 text-xs text-[#64748B]">
+                                  {m.product_name} · {m.specs.join(", ")} · MOQ{" "}
+                                  {m.moq.toLocaleString()}–{m.capacity.toLocaleString()} {m.unit}
+                                </p>
+                              </div>
+
+                              <div className="text-right">
+                                <div className="font-mono text-2xl font-semibold tabular-nums text-[#F8FAFC]">
+                                  <AnimatedNumber value={m.score * 100} decimals={1} />
+                                  <span className="text-xs font-normal text-[#64748B]"> / 100</span>
+                                </div>
+                                <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#94A3B8]">
+                                  ₹{m.unit_price.toLocaleString()}/{m.unit} · {m.lead_time_days}d NCR delivery
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Animated Gradient Composite Score Bar */}
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                              <motion.div
+                                initial={{ scaleX: 0 }}
+                                animate={{ scaleX: Math.min(1, Math.max(0, m.score)) }}
+                                transition={{ duration: 0.72, ease: EASE_OUT }}
+                                style={{ transformOrigin: "left" }}
+                                className="h-full w-full rounded-full bg-gradient-to-r from-[#3B82F6] via-[#60A5FA] to-[#34D399]"
+                              />
+                            </div>
+
+                            {/* 4 Key Operational Signals */}
+                            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-white/[0.08] bg-[#05070C]/60 p-3 text-center text-xs sm:grid-cols-4">
+                              <div>
+                                <div className="text-[11px] font-medium text-[#64748B]">
+                                  Stock Status
+                                </div>
+                                <div className="mt-1 font-mono font-semibold capitalize text-[#F8FAFC]">
+                                  {m.availability.replace(/_/g, " ")}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-medium text-[#64748B]">
+                                  Reply Est.
+                                </div>
+                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#60A5FA]">
+                                  {(m.response_probability * 100).toFixed(0)}%
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-medium text-[#64748B]">
+                                  Grade Quality
+                                </div>
+                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#F8FAFC]">
+                                  {(m.quality * 100).toFixed(0)}%
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-medium text-[#64748B]">
+                                  Fulfilment Rel.
+                                </div>
+                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#34D399]">
+                                  {(m.reliability * 100).toFixed(0)}%
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap gap-1.5">
+                                {m.reasons.map((r) => (
+                                  <span
+                                    key={r}
+                                    className="rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#94A3B8]"
+                                  >
+                                    {r}
+                                  </span>
+                                ))}
+                              </div>
+                              <button
+                                type="button"
+                                aria-expanded={showBreakdown}
+                                onClick={() => setExpandedBreakdownId(showBreakdown ? null : m.id)}
+                                className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#60A5FA] transition-colors hover:text-[#93C5FD] focus-visible:outline-none focus-visible:underline"
+                              >
+                                <span>{showBreakdown ? "Hide math" : "Score breakdown"}</span>
+                                {showBreakdown ? (
+                                  <ChevronUp size={15} strokeWidth={1.75} />
+                                ) : (
+                                  <ChevronDown size={15} strokeWidth={1.75} />
+                                )}
+                              </button>
+                            </div>
+
+                            <AnimatePresence initial={false}>
+                              {showBreakdown ? (
+                                <motion.div
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: "auto" }}
+                                  exit={{ opacity: 0, height: 0 }}
+                                  transition={{ duration: 0.22, ease: EASE_OUT }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#05070C]/60 p-3 font-mono text-[11px] sm:grid-cols-4">
+                                    {Object.entries(m.score_breakdown).map(([k, pts]) => (
+                                      <div
+                                        key={k}
+                                        className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5"
+                                      >
+                                        <span className="capitalize text-[#94A3B8]">{k}</span>
+                                        <span className="font-semibold tabular-nums text-[#60A5FA]">
+                                          +{(pts * 100).toFixed(1)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </motion.div>
+                              ) : null}
+                            </AnimatePresence>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3.5">
+                              <div className="flex flex-wrap gap-2">
+                                {(["quoted", "accepted", "rejected"] as const).map((action) => {
+                                  const isSelected = currentFeedback === action;
+                                  const activeStyle =
+                                    action === "quoted"
+                                      ? "border-blue-400/40 bg-blue-500/15 text-[#60A5FA]"
+                                      : action === "accepted"
+                                      ? "border-emerald-400/40 bg-emerald-500/15 text-[#34D399]"
+                                      : "border-rose-400/40 bg-rose-500/15 text-[#FB7185]";
+                                  return (
+                                    <motion.button
+                                      key={action}
+                                      type="button"
+                                      whileTap={{ scale: 0.97 }}
+                                      aria-pressed={isSelected}
+                                      onClick={() => void sendFeedback(m.id, action)}
+                                      className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
+                                        isSelected ? `border ${activeStyle}` : "mf-btn-secondary"
+                                      }`}
+                                    >
+                                      {action === "quoted" ? "Request Quote" : action}
+                                    </motion.button>
+                                  );
+                                })}
+                              </div>
+
+                              <AnimatePresence>
+                                {currentFeedback ? (
+                                  <motion.span
+                                    initial={{ opacity: 0, x: 6 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: 6 }}
+                                    className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#34D399]"
+                                  >
+                                    <CheckCircle2 size={15} strokeWidth={1.75} />
+                                    <span>Saved ({currentFeedback})</span>
+                                  </motion.span>
+                                ) : null}
+                              </AnimatePresence>
+                            </div>
+                          </motion.article>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </motion.div>
+              ) : (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28, ease: EASE_OUT }}
+                  className="mf-panel flex min-h-80 flex-col items-center justify-center p-8 text-center"
+                >
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 font-mono text-xs font-medium text-[#60A5FA]">
+                    <Package size={14} strokeWidth={1.75} />
+                    <span>Ready for RFQ</span>
+                  </div>
+                  <h3 className="mt-4 font-display text-lg font-semibold text-[#F8FAFC]">
+                    Test a Delhi NCR Industrial Requirement
+                  </h3>
+                  <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#94A3B8]">
+                    Select any preset chip on the left or write your own requirement in English, Hindi, or Hinglish to inspect multi-turn clarification, hard eligibility filtering, and weighted ranking.
+                  </p>
+                </motion.div>
+              )}
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="catalog"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: EASE_OUT }}
+            className="mf-panel overflow-hidden"
+          >
+            <div className="overflow-x-auto p-5">
+              {catalog.length === 0 ? (
+                <div className="py-12 text-center text-xs text-[#64748B]">
+                  Loading Delhi NCR supplier directory...
                 </div>
-                <h3 className="mt-3 text-base font-bold text-[#0B1120]">
-                  Test a Delhi NCR Industrial Requirement
-                </h3>
-                <p className="mt-1 max-w-md text-xs leading-relaxed text-[#64748B]">
-                  Select any preset chip on the left or write your own requirement in English, Hindi, or Hinglish to inspect multi-turn clarification, hard eligibility filtering, and weighted ranking.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="mf-panel overflow-x-auto p-5 mf-fade-up">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#E3E8EF] font-mono text-[11px] uppercase text-[#64748B]">
-                <th className="py-2.5 pr-3">ID</th>
-                <th className="py-2.5 pr-3">Manufacturer / Trader</th>
-                <th className="py-2.5 pr-3">Product</th>
-                <th className="py-2.5 pr-3">Specs</th>
-                <th className="py-2.5 pr-3">MOQ–Capacity</th>
-                <th className="py-2.5 pr-3">Unit Price</th>
-                <th className="py-2.5 pr-3">Stock</th>
-                <th className="py-2.5 pr-3">NCR Coverage</th>
-                <th className="py-2.5">Reply / Rel.</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
-              {catalog.map((s) => (
-                <tr key={s.id} className="transition-colors hover:bg-[#F8FAFC]">
-                  <td className="py-2.5 pr-3 font-mono font-semibold text-[#2563EB]">{s.id}</td>
-                  <td className="py-2.5 pr-3 font-semibold text-[#0B1120]">
-                    {s.name}
-                    <span className="ml-1.5 font-normal text-[#64748B]">({s.city})</span>
-                  </td>
-                  <td className="py-2.5 pr-3">{s.product_name}</td>
-                  <td className="py-2.5 pr-3 font-mono text-[11px] text-[#64748B]">
-                    {s.specs.join(", ")}
-                  </td>
-                  <td className="py-2.5 pr-3 font-mono tabular-nums">
-                    {s.moq}–{s.capacity} {s.unit}
-                  </td>
-                  <td className="py-2.5 pr-3 font-mono font-medium tabular-nums">₹{s.unit_price}</td>
-                  <td className="py-2.5 pr-3 capitalize">{s.availability.replace(/_/g, " ")}</td>
-                  <td className="py-2.5 pr-3 text-[#64748B]">{s.serviceable.join(", ")}</td>
-                  <td className="py-2.5 font-mono tabular-nums">
-                    {(s.response_probability * 100).toFixed(0)}% / {(s.reliability * 100).toFixed(0)}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              ) : (
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/[0.08] font-mono text-[11px] font-medium text-[#64748B]">
+                      <th className="py-3 pr-4">ID</th>
+                      <th className="py-3 pr-4">Manufacturer / Trader</th>
+                      <th className="py-3 pr-4">Product</th>
+                      <th className="py-3 pr-4">Specs</th>
+                      <th className="py-3 pr-4">MOQ–Capacity</th>
+                      <th className="py-3 pr-4">Unit Price</th>
+                      <th className="py-3 pr-4">Stock</th>
+                      <th className="py-3 pr-4">NCR Coverage</th>
+                      <th className="py-3 text-right">Reply / Rel.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {catalog.map((s) => (
+                      <tr key={s.id} className="transition-colors hover:bg-white/[0.03]">
+                        <td className="py-3 pr-4 font-mono font-semibold text-[#60A5FA]">
+                          {s.id}
+                        </td>
+                        <td className="py-3 pr-4 font-medium text-[#F8FAFC]">
+                          <span>{s.name}</span>
+                          <span className="ml-1.5 font-normal text-[#64748B]">({s.city})</span>
+                        </td>
+                        <td className="py-3 pr-4 text-[#F8FAFC]">{s.product_name}</td>
+                        <td className="py-3 pr-4 font-mono text-[11px] text-[#94A3B8]">
+                          {s.specs.join(", ")}
+                        </td>
+                        <td className="py-3 pr-4 font-mono tabular-nums text-[#F8FAFC]">
+                          {s.moq.toLocaleString()}–{s.capacity.toLocaleString()} {s.unit}
+                        </td>
+                        <td className="py-3 pr-4 font-mono font-medium tabular-nums text-[#F8FAFC]">
+                          ₹{s.unit_price.toLocaleString()}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${stockBadgeClass(
+                              s.availability
+                            )}`}
+                          >
+                            {s.availability.replace(/_/g, " ")}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-4 text-[#94A3B8]">{s.serviceable.join(", ")}</td>
+                        <td className="py-3 text-right font-mono tabular-nums">
+                          <span className="text-[#60A5FA]">
+                            {(s.response_probability * 100).toFixed(0)}%
+                          </span>
+                          <span className="mx-1 text-[#64748B]">/</span>
+                          <span className="text-[#34D399]">
+                            {(s.reliability * 100).toFixed(0)}%
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

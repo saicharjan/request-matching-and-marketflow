@@ -16,11 +16,11 @@ export function MetricCard({
   simulatedBadge?: boolean;
 }) {
   const accentClass = {
-    default: "text-[#0B1120]",
-    teal: "text-[#059669]",
-    amber: "text-[#EA580C]",
-    sky: "text-[#2563EB]",
-    rose: "text-[#E11D48]",
+    default: "text-[#F8FAFC]",
+    teal: "text-[#34D399]",
+    amber: "text-[#FBBF24]",
+    sky: "text-[#60A5FA]",
+    rose: "text-[#FB7185]",
   }[accent];
 
   return (
@@ -29,9 +29,9 @@ export function MetricCard({
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -3 }}
       transition={{ type: "spring", stiffness: 360, damping: 28 }}
-      className="mf-panel p-4"
+      className="mf-panel mf-panel-interactive p-4"
     >
-      <div className="text-xs font-medium text-[#64748B]">{label}</div>
+      <div className="text-xs font-medium text-[#94A3B8]">{label}</div>
       <div
         className={`mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums tracking-tight ${accentClass}`}
       >
