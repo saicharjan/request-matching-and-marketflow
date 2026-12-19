@@ -25,7 +25,7 @@ export function MagneticButton({
 }: {
   href: string;
   children: ReactNode;
-  variant?: "primary" | "ghost";
+  variant?: "primary" | "ghost" | "light";
   className?: string;
 }) {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -52,8 +52,10 @@ export function MagneticButton({
 
   const baseStyles =
     variant === "primary"
-      ? "bg-[#F8FAFC] text-[#05070C] border border-white/80 hover:text-white hover:border-[#3B82F6]"
-      : "bg-white/[0.04] text-[#F8FAFC] border border-white/15 hover:border-[#3B82F6]/70";
+      ? "bg-[#141413] text-[#F5F3EE] border border-[#141413] hover:text-white hover:border-[#E0441A]"
+      : variant === "light"
+      ? "bg-[#EBE8E1] text-[#141413] border border-[#EBE8E1] hover:text-white hover:border-[#E0441A]"
+      : "bg-transparent text-[#141413] border border-[#141413]/40 hover:text-white hover:border-[#E0441A]";
 
   return (
     <Link
@@ -72,15 +74,18 @@ export function MagneticButton({
           ref.current.style.setProperty("--ty", "0px");
         }
       }}
-      className={`mf-mag group relative isolate inline-flex items-center gap-3 overflow-hidden rounded-full px-6 py-3 text-sm font-semibold tracking-[-0.01em] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${baseStyles} ${className}`}
+      className={`mf-mag group relative isolate inline-flex items-center gap-3 overflow-hidden rounded-full px-6 py-3 text-sm font-semibold tracking-[-0.01em] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A] ${baseStyles} ${className}`}
     >
       <span
         ref={fillRef}
         aria-hidden="true"
-        className="mf-mag-fill pointer-events-none absolute -z-10 aspect-square w-[280%] rounded-full bg-[#2563EB]"
+        className="mf-mag-fill pointer-events-none absolute -z-10 aspect-square w-[280%] rounded-full bg-[#E0441A]"
       />
       <span>{children}</span>
-      <span aria-hidden="true" className="relative grid size-[16px] place-items-center overflow-hidden">
+      <span
+        aria-hidden="true"
+        className="relative grid size-[16px] place-items-center overflow-hidden"
+      >
         <ArrowUpRight className="mf-arrow-a absolute size-[15px]" />
         <ArrowUpRight className="mf-arrow-b absolute size-[15px]" />
       </span>

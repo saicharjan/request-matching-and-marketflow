@@ -105,31 +105,31 @@ export default function AuthPage() {
       <div className="grid gap-10 md:grid-cols-12 md:items-center">
         {/* Left Context Column */}
         <div className="space-y-5 md:col-span-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-[#94A3B8]">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <div className="inline-flex items-center gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945]">
+            <span className="h-2 w-2 rounded-full bg-[#166534]" />
             <span>Delhi NCR Buyer &amp; Operator Portal</span>
           </div>
-          <h1 className="font-display text-3xl font-semibold leading-tight text-[#F8FAFC] sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold leading-tight text-[#141413] sm:text-4xl">
             Save your NCR sourcing history &amp; supplier quotes
           </h1>
-          <p className="text-sm leading-relaxed text-[#94A3B8]">
+          <p className="text-sm leading-relaxed text-[#4A4945]">
             Create a buyer profile to link multi-turn RFQ clarifications, shortlisted NCR manufacturers, and dispatch experiments to your organization.
           </p>
-          <ul className="space-y-3 pt-2 text-xs text-[#CBD5E1]">
+          <ul className="space-y-3 pt-2 text-xs text-[#4A4945]">
             <li className="flex items-center gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-400/30 bg-blue-500/15 text-blue-300">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] text-[#E0441A]">
                 <Check className="size-3.5" strokeWidth={2} />
               </span>
               <span>Instant access to 22 NCR industrial suppliers across 6 corridors</span>
             </li>
             <li className="flex items-center gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-400/30 bg-blue-500/15 text-blue-300">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] text-[#E0441A]">
                 <Building2 className="size-3.5" strokeWidth={1.75} />
               </span>
               <span>Persistent quote feedback to improve future supplier ranking</span>
             </li>
             <li className="flex items-center gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-blue-400/30 bg-blue-500/15 text-blue-300">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] text-[#E0441A]">
                 <ShieldCheck className="size-3.5" strokeWidth={1.75} />
               </span>
               <span>Backed by Supabase Auth with row-level profile isolation</span>
@@ -149,24 +149,24 @@ export default function AuthPage() {
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#166534]/25 bg-[#166534]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#166534]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#166534]" />
                     Active Buyer Session
                   </span>
-                  <h2 className="pt-2 font-display text-2xl font-semibold text-[#F8FAFC]">
+                  <h2 className="pt-2 font-display text-2xl font-bold text-[#141413]">
                     {user.full_name || user.email}
                   </h2>
-                  <p className="font-mono text-xs text-[#94A3B8]">{user.email}</p>
+                  <p className="font-mono text-xs text-[#4A4945]">{user.email}</p>
                   {user.company ? (
-                    <p className="text-xs font-medium text-[#CBD5E1]">{user.company}</p>
+                    <p className="text-xs font-medium text-[#74716B]">{user.company}</p>
                   ) : null}
                 </div>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] border border-[#166534]/25 bg-[#166534]/10 text-[#166534]">
                   <UserCheck className="size-5" strokeWidth={1.75} />
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2.5 border-t border-white/[0.08] pt-5">
+              <div className="flex flex-wrap gap-2.5 border-t border-[#CFCAC0] pt-5">
                 <Link
                   href="/procurement"
                   className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs"
@@ -183,7 +183,7 @@ export default function AuthPage() {
                 <button
                   type="button"
                   onClick={() => void signOutCustomer()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/20"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/30 bg-[#B91C1C]/10 px-4 py-2.5 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white"
                 >
                   <LogOut className="size-3.5" strokeWidth={1.75} />
                   <span>Sign Out</span>
@@ -202,7 +202,7 @@ export default function AuthPage() {
               <div
                 role="tablist"
                 aria-label="Authentication mode"
-                className="relative grid grid-cols-2 rounded-xl border border-white/[0.08] bg-[#05070C]/80 p-1 text-xs"
+                className="relative grid grid-cols-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] p-1 text-xs"
               >
                 {(
                   [
@@ -222,15 +222,15 @@ export default function AuthPage() {
                         setError(null);
                         setMessage(null);
                       }}
-                      className={`relative rounded-lg py-2 font-semibold transition-colors ${
-                        active ? "text-[#F8FAFC]" : "text-[#64748B] hover:text-[#CBD5E1]"
+                      className={`relative rounded-[3px] py-2 font-semibold transition-colors ${
+                        active ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
                       }`}
                     >
                       {active ? (
                         <motion.span
                           layoutId="auth-mode-pill"
                           transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-lg border border-white/[0.12] bg-[#161F33]"
+                          className="absolute inset-0 rounded-[3px] bg-[#141413]"
                         />
                       ) : null}
                       <span className="relative z-10">{tab.label}</span>
@@ -240,7 +240,7 @@ export default function AuthPage() {
               </div>
 
               {!authConfigured ? (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-500/15 p-3 text-xs text-amber-300">
+                <div className="flex items-start gap-2.5 rounded-[4px] border border-[#B45309]/25 bg-[#B45309]/10 p-3 text-xs text-[#B45309]">
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
                   <span>
                     Supabase Auth env variables are not configured in this local shell. All modules still work anonymously.
@@ -260,7 +260,7 @@ export default function AuthPage() {
                       className="space-y-4"
                     >
                       <div>
-                        <label htmlFor="auth-full-name" className="font-medium text-[#CBD5E1]">
+                        <label htmlFor="auth-full-name" className="font-medium text-[#4A4945]">
                           Full Name
                         </label>
                         <input
@@ -275,7 +275,7 @@ export default function AuthPage() {
                         />
                       </div>
                       <div>
-                        <label htmlFor="auth-company" className="font-medium text-[#CBD5E1]">
+                        <label htmlFor="auth-company" className="font-medium text-[#4A4945]">
                           Company / Industrial Unit (optional)
                         </label>
                         <input
@@ -293,7 +293,7 @@ export default function AuthPage() {
                 </AnimatePresence>
 
                 <div>
-                  <label htmlFor="auth-email" className="font-medium text-[#CBD5E1]">
+                  <label htmlFor="auth-email" className="font-medium text-[#4A4945]">
                     Work Email
                   </label>
                   <input
@@ -309,7 +309,7 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="auth-password" className="font-medium text-[#CBD5E1]">
+                  <label htmlFor="auth-password" className="font-medium text-[#4A4945]">
                     Password (min 6 characters)
                   </label>
                   <div className="relative mt-1.5">
@@ -328,7 +328,7 @@ export default function AuthPage() {
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] transition-colors hover:text-[#CBD5E1]"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[4px] p-1 text-[#74716B] transition-colors hover:text-[#141413]"
                     >
                       {showPassword ? (
                         <EyeOff className="size-4" strokeWidth={1.75} />
@@ -342,7 +342,7 @@ export default function AuthPage() {
                 {error ? (
                   <div
                     role="alert"
-                    className="flex items-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 text-xs font-medium text-rose-300"
+                    className="flex items-center gap-2 rounded-[4px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 p-3 text-xs font-medium text-[#B91C1C]"
                   >
                     <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} />
                     <span>{error}</span>
@@ -352,7 +352,7 @@ export default function AuthPage() {
                 {message ? (
                   <div
                     role="status"
-                    className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-300"
+                    className="flex items-center gap-2 rounded-[4px] border border-[#166534]/25 bg-[#166534]/10 p-3 text-xs font-medium text-[#166534]"
                   >
                     <CheckCircle2 className="size-4 shrink-0" strokeWidth={1.75} />
                     <span>{message}</span>
@@ -377,11 +377,11 @@ export default function AuthPage() {
                 </button>
               </form>
 
-              <div className="border-t border-white/[0.08] pt-4 text-center text-xs text-[#64748B]">
+              <div className="border-t border-[#CFCAC0] pt-4 text-center text-xs text-[#74716B]">
                 Platform owner?{" "}
                 <Link
                   href="/admin"
-                  className="font-medium text-[#60A5FA] transition-colors hover:text-blue-300"
+                  className="font-semibold text-[#E0441A] transition-colors hover:text-[#C53611]"
                 >
                   Sign in to Admin Console →
                 </Link>

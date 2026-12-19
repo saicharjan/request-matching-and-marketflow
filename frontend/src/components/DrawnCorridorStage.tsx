@@ -11,7 +11,7 @@ const LEGS = [
     body: "Extracts product, grade, negation-aware revisions ('500 kg nahi 2 ton'), and metric unit conversions in 15.7 ms deterministic p95 with zero per-query LLM cost.",
     metricLabel: "Slot Accuracy",
     metricVal: "100.0%",
-    stroke: "#60A5FA",
+    stroke: "#141413",
     d: "M 90 420 C 190 380, 260 220, 380 245",
   },
   {
@@ -21,7 +21,7 @@ const LEGS = [
     body: "Filters out under-MOQ traders, over-capacity mills, and out-of-region brokers before ranking—returning exact root-cause diagnostics when no eligible supplier exists.",
     metricLabel: "Recall@5",
     metricVal: "100.0%",
-    stroke: "#34D399",
+    stroke: "#166534",
     d: "M 380 245 C 500 270, 540 120, 680 155",
   },
   {
@@ -31,7 +31,7 @@ const LEGS = [
     body: "Fast-replying brokers with weak fulfilment never outrank dependable manufacturers. Seven tunable weights expose every single point of supplier score math.",
     metricLabel: "Tunable Factors",
     metricVal: "7 Weights",
-    stroke: "#F59E0B",
+    stroke: "#4A4945",
     d: "M 680 155 C 790 185, 830 330, 935 280",
   },
   {
@@ -41,7 +41,7 @@ const LEGS = [
     body: "Solves rectangular minimum-cost maximum-cardinality bipartite assignment across Delhi NCR's six hubs, cutting surge p95 pickup waits by 247.9s on identical seeds.",
     metricLabel: "p95 Wait Saved",
     metricVal: "-247.9s",
-    stroke: "#3B82F6",
+    stroke: "#E0441A",
     d: "M 935 280 C 1015 240, 1055 150, 1125 130",
   },
 ];
@@ -69,7 +69,10 @@ export function DrawnCorridorStage() {
         if (i === active && riderRef.current) {
           const total = path.getTotalLength();
           const pt = path.getPointAtLength(total * k);
-          riderRef.current.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+          riderRef.current.setAttribute(
+            "transform",
+            `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`
+          );
         }
       });
 
@@ -90,24 +93,24 @@ export function DrawnCorridorStage() {
   return (
     <section
       ref={stageRef}
-      className="relative h-[260svh] w-full border-t border-white/[0.08] bg-[#05070C]"
-      aria-label="End-to-end Delhi NCR matching trajectory"
+      className="mf-drafting-grid relative h-[240svh] w-full border-t border-[#CFCAC0] bg-[#EBE8E1]"
+      aria-label="End-to-end Delhi NCR matching blueprint"
     >
-      <div className="sticky top-0 flex h-[100svh] w-full flex-col justify-between overflow-hidden px-4 pt-20 pb-8 sm:px-8 sm:pt-24 sm:pb-10">
-        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-end justify-between gap-4">
+      <div className="sticky top-[52px] flex h-[calc(100svh-52px)] w-full flex-col justify-between overflow-hidden px-4 py-6 sm:px-8 sm:py-8">
+        <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#60A5FA]">
-              Four Stages · One Drawn Corridor
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E0441A]">
+              Four Stages · Technical Corridor Blueprint
             </p>
-            <h2 className="font-display text-[clamp(28px,4.2vw,52px)] font-semibold leading-[1.02] text-white">
+            <h2 className="font-display text-[clamp(28px,4.2vw,52px)] font-bold leading-[1.0] text-[#141413]">
               From raw Hinglish enquiry to dispatched van
             </h2>
           </div>
 
-          <div className="flex items-center gap-6 font-mono text-xs text-[#94A3B8]">
+          <div className="flex items-center gap-6 font-mono text-xs text-[#4A4945]">
             <div>
-              <span className="text-[#64748B]">NCR CORRIDOR SPAN </span>
-              <span ref={readoutRef} className="font-semibold tabular-nums text-white">
+              <span className="text-[#74716B]">CORRIDOR SPAN </span>
+              <span ref={readoutRef} className="font-semibold tabular-nums text-[#141413]">
                 0.0 km
               </span>
             </div>
@@ -115,8 +118,8 @@ export function DrawnCorridorStage() {
               {LEGS.map((leg, i) => (
                 <span
                   key={leg.code}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    i <= activeIndex ? "w-8 bg-[#3B82F6]" : "w-3 bg-white/15"
+                  className={`h-1.5 transition-all duration-300 ${
+                    i <= activeIndex ? "w-8 bg-[#E0441A]" : "w-3 bg-[#CFCAC0]"
                   }`}
                 />
               ))}
@@ -124,16 +127,16 @@ export function DrawnCorridorStage() {
           </div>
         </div>
 
-        {/* Full-Width Self-Drawing Vector Corridor */}
-        <div className="mx-auto w-full max-w-[1380px]">
+        {/* Crisp Technical Drafting Vector */}
+        <div className="mx-auto w-full max-w-[1400px]">
           <svg
             viewBox="0 0 1200 500"
-            className="h-auto max-h-[46svh] w-full overflow-visible"
+            className="h-auto max-h-[45svh] w-full overflow-visible"
             role="img"
             aria-label="Four-stage Delhi NCR procurement and dispatch corridor drawn by scroll"
           >
-            {/* Subtle architectural latitude/longitude guides */}
-            <g stroke="#ffffff" strokeOpacity="0.05" strokeWidth="1">
+            {/* Technical drafting axes */}
+            <g stroke="#141413" strokeOpacity="0.1" strokeWidth="1">
               <line x1="0" y1="130" x2="1200" y2="130" />
               <line x1="0" y1="260" x2="1200" y2="260" />
               <line x1="0" y1="390" x2="1200" y2="390" />
@@ -142,15 +145,21 @@ export function DrawnCorridorStage() {
               <line x1="935" y1="40" x2="935" y2="460" />
             </g>
 
-            {/* Ghost dashed trajectory */}
-            <g fill="none" stroke="#ffffff" strokeOpacity="0.12" strokeWidth="2" strokeDasharray="4 8">
+            {/* Ghost hairline blueprint */}
+            <g
+              fill="none"
+              stroke="#141413"
+              strokeOpacity="0.2"
+              strokeWidth="1.5"
+              strokeDasharray="4 7"
+            >
               {LEGS.map((leg) => (
                 <path key={`ghost-${leg.code}`} d={leg.d} />
               ))}
             </g>
 
-            {/* Scroll-drawn luminous legs */}
-            <g fill="none" strokeWidth="3.5" strokeLinecap="round">
+            {/* Scroll-drawn architectural ink legs */}
+            <g fill="none" strokeWidth="3" strokeLinecap="square">
               {LEGS.map((leg, i) => (
                 <path
                   key={`live-${leg.code}`}
@@ -166,7 +175,7 @@ export function DrawnCorridorStage() {
               ))}
             </g>
 
-            {/* Waypoint nodes */}
+            {/* Crosshair waypoints */}
             {[
               { x: 90, y: 420, label: "01 INTAKE" },
               { x: 380, y: 245, label: "02 ELIGIBILITY" },
@@ -177,19 +186,23 @@ export function DrawnCorridorStage() {
               const reached = i <= activeIndex + 1;
               return (
                 <g key={node.label} transform={`translate(${node.x} ${node.y})`}>
-                  <circle
-                    r="6"
-                    fill={reached ? "#3B82F6" : "#0B101C"}
-                    stroke={reached ? "#F8FAFC" : "rgba(255,255,255,0.25)"}
-                    strokeWidth="2"
+                  <rect
+                    x="-5"
+                    y="-5"
+                    width="10"
+                    height="10"
+                    fill={reached ? "#E0441A" : "#EBE8E1"}
+                    stroke="#141413"
+                    strokeWidth="1.5"
                   />
                   <text
-                    y={i % 2 === 0 ? 24 : -16}
+                    y={i % 2 === 0 ? 24 : -15}
                     textAnchor="middle"
-                    fill={reached ? "#E2E8F0" : "#64748B"}
+                    fill={reached ? "#141413" : "#74716B"}
                     fontSize="11"
+                    fontWeight="600"
                     fontFamily="var(--font-ibm-plex-mono), monospace"
-                    letterSpacing="0.1em"
+                    letterSpacing="0.08em"
                   >
                     {node.label}
                   </text>
@@ -197,32 +210,31 @@ export function DrawnCorridorStage() {
               );
             })}
 
-            {/* Glowing animated rider dot following the active drawn tip */}
+            {/* Technical rider crosshair */}
             <g ref={riderRef} transform="translate(90 420)">
-              <circle r="16" fill="#3B82F6" opacity="0.28" />
-              <circle r="7" fill="#60A5FA" opacity="0.7" />
-              <circle r="3.5" fill="#FFFFFF" />
+              <circle r="13" fill="none" stroke="#E0441A" strokeWidth="1.5" />
+              <circle r="4" fill="#E0441A" />
             </g>
           </svg>
         </div>
 
-        {/* Active Step Narrative — Pure Typographic Row, Zero Boxed Cards */}
+        {/* Active Step Narrative — Pure Architectural Row */}
         <div
           aria-live="polite"
-          className="mx-auto grid w-full max-w-[1380px] gap-6 border-t border-white/[0.08] pt-6 lg:grid-cols-12 lg:items-baseline"
+          className="mx-auto grid w-full max-w-[1400px] gap-6 border-t border-[#141413]/25 pt-6 lg:grid-cols-12 lg:items-baseline"
         >
-          <div className="font-mono text-xs text-[#60A5FA] lg:col-span-2">
+          <div className="font-mono text-xs font-semibold text-[#E0441A] lg:col-span-2">
             STAGE {currentLeg.code} · {currentLeg.hub}
           </div>
           <div className="lg:col-span-4">
-            <h3 className="font-display text-2xl font-semibold text-white">{currentLeg.title}</h3>
+            <h3 className="font-display text-2xl font-bold text-[#141413]">{currentLeg.title}</h3>
           </div>
-          <p className="text-sm leading-relaxed text-[#94A3B8] lg:col-span-4">{currentLeg.body}</p>
+          <p className="text-sm leading-relaxed text-[#4A4945] lg:col-span-4">{currentLeg.body}</p>
           <div className="font-mono lg:col-span-2 lg:text-right">
-            <div className="text-[11px] uppercase tracking-wider text-[#64748B]">
+            <div className="text-[11px] uppercase tracking-wider text-[#74716B]">
               {currentLeg.metricLabel}
             </div>
-            <div className="mt-0.5 text-2xl font-semibold tabular-nums text-white">
+            <div className="mt-0.5 text-2xl font-bold tabular-nums text-[#141413]">
               {currentLeg.metricVal}
             </div>
           </div>

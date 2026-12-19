@@ -244,26 +244,26 @@ export default function AdminConsolePage() {
       >
         <div className="mf-panel space-y-6 p-7">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/15 text-blue-300">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border border-[#141413] bg-[#141413] text-[#F5F3EE]">
               <Lock className="size-5" strokeWidth={1.75} />
             </div>
             <div>
-              <div className="font-mono text-[11px] font-medium text-[#60A5FA]">
+              <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#E0441A]">
                 Restricted Owner Access
               </div>
-              <h1 className="font-display text-2xl font-semibold text-[#F8FAFC]">
+              <h1 className="font-display text-2xl font-bold text-[#141413]">
                 MarketFlow Admin Sign-In
               </h1>
             </div>
           </div>
 
-          <p className="text-xs leading-relaxed text-[#94A3B8]">
+          <p className="text-xs leading-relaxed text-[#4A4945]">
             Customer directories, raw buyer RFQ logs, diagnostic failure streams, and JSON/CSV telemetry exports are restricted strictly to authenticated administrators.
           </p>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label htmlFor="admin-key-input" className="text-xs font-medium text-[#CBD5E1]">
+              <label htmlFor="admin-key-input" className="text-xs font-medium text-[#4A4945]">
                 Administrator Key
               </label>
               <div className="relative mt-1.5">
@@ -280,7 +280,7 @@ export default function AdminConsolePage() {
                   type="button"
                   onClick={() => setShowKey((prev) => !prev)}
                   aria-label={showKey ? "Hide administrator key" : "Show administrator key"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#64748B] transition-colors hover:text-[#CBD5E1]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[4px] p-1 text-[#74716B] transition-colors hover:text-[#141413]"
                 >
                   {showKey ? (
                     <EyeOff className="size-4" strokeWidth={1.75} />
@@ -294,7 +294,7 @@ export default function AdminConsolePage() {
             {error ? (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 text-xs font-medium text-rose-300"
+                className="flex items-center gap-2 rounded-[4px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 p-3 text-xs font-medium text-[#B91C1C]"
               >
                 <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} />
                 <span>{error}</span>
@@ -322,13 +322,13 @@ export default function AdminConsolePage() {
       transition={{ duration: 0.4, ease: EASE }}
       className="space-y-6"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#CFCAC0] pb-5">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#166534]/25 bg-[#166534]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#166534]">
             <ShieldCheck className="size-3.5" strokeWidth={1.75} />
             <span>Admin Session Verified</span>
           </div>
-          <h1 className="mt-2 font-display text-3xl font-semibold text-[#F8FAFC] sm:text-4xl">
+          <h1 className="mt-2 font-display text-3xl font-bold text-[#141413] sm:text-4xl">
             Owner Telemetry &amp; Customer Console
           </h1>
         </div>
@@ -367,7 +367,7 @@ export default function AdminConsolePage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/20"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/30 bg-[#B91C1C]/10 px-3.5 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white"
           >
             <Lock className="size-3.5" strokeWidth={1.75} />
             <span>Lock Admin</span>
@@ -378,7 +378,7 @@ export default function AdminConsolePage() {
       {error ? (
         <div
           role="alert"
-          className="flex items-center gap-2.5 rounded-xl border border-rose-500/25 bg-rose-500/10 p-4 text-xs font-medium text-rose-300"
+          className="flex items-center gap-2.5 rounded-[6px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 p-4 text-xs font-medium text-[#B91C1C]"
         >
           <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
@@ -389,37 +389,43 @@ export default function AdminConsolePage() {
       {data ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="mf-panel mf-panel-interactive p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
               <span>Database Link</span>
-              <Database className="size-4 text-emerald-400" strokeWidth={1.75} />
+              <Database className="size-4 text-[#166534]" strokeWidth={1.75} />
             </div>
-            <div className="mt-2 font-mono text-lg font-semibold text-[#34D399]">
+            <div className="mt-2 font-mono text-lg font-semibold text-[#166534]">
               {data.supabase?.reachable ? "Supabase Connected" : data.storage_mode}
             </div>
-            <div className="mt-1.5 text-xs text-[#64748B]">
+            <div className="mt-1.5 text-xs text-[#4A4945]">
               {data.supabase?.detail ?? "Local JSONL + memory"}
             </div>
           </div>
           <div className="mf-panel mf-panel-interactive p-4">
-            <div className="text-xs font-medium text-[#94A3B8]">Registered Customers</div>
-            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#F8FAFC]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+              Registered Customers
+            </div>
+            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#141413]">
               {data.central_customers.length}
             </div>
-            <div className="mt-2 text-xs text-[#64748B]">Synced from Supabase Auth</div>
+            <div className="mt-2 text-xs text-[#4A4945]">Synced from Supabase Auth</div>
           </div>
           <div className="mf-panel mf-panel-interactive p-4">
-            <div className="text-xs font-medium text-[#94A3B8]">Captured RFQ Searches</div>
-            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#60A5FA]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+              Captured RFQ Searches
+            </div>
+            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#E0441A]">
               {searchRows.length}
             </div>
-            <div className="mt-2 text-xs text-[#64748B]">Includes clarifications &amp; blockers</div>
+            <div className="mt-2 text-xs text-[#4A4945]">Includes clarifications &amp; blockers</div>
           </div>
           <div className="mf-panel mf-panel-interactive p-4">
-            <div className="text-xs font-medium text-[#94A3B8]">Supplier Quote Actions</div>
-            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#FBBF24]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+              Supplier Quote Actions
+            </div>
+            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#B45309]">
               {feedbackRows.length}
             </div>
-            <div className="mt-2 text-xs text-[#64748B]">Quoted / accepted / rejected</div>
+            <div className="mt-2 text-xs text-[#4A4945]">Quoted / accepted / rejected</div>
           </div>
         </div>
       ) : null}
@@ -429,7 +435,7 @@ export default function AdminConsolePage() {
         <div
           role="tablist"
           aria-label="Admin telemetry logs"
-          className="flex flex-wrap items-center gap-1 border-b border-white/[0.08]"
+          className="flex flex-wrap items-center gap-1 border-b border-[#CFCAC0]"
         >
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
@@ -442,16 +448,16 @@ export default function AdminConsolePage() {
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
                 className={`relative inline-flex items-center gap-2 px-4 py-3 text-xs font-medium transition-colors ${
-                  active ? "text-[#F8FAFC]" : "text-[#94A3B8] hover:text-[#E2E8F0]"
+                  active ? "font-semibold text-[#141413]" : "text-[#74716B] hover:text-[#141413]"
                 }`}
               >
                 <Icon className="size-3.5" strokeWidth={1.75} />
                 <span>{tab.label}</span>
                 <span
-                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  className={`rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                     active
-                      ? "bg-blue-500/15 text-blue-300"
-                      : "bg-white/[0.04] text-[#64748B]"
+                      ? "bg-[#E0441A]/12 text-[#E0441A]"
+                      : "bg-[#E2DED5] text-[#74716B]"
                   }`}
                 >
                   {tab.count}
@@ -460,7 +466,7 @@ export default function AdminConsolePage() {
                   <motion.span
                     layoutId="admin-tab-underline"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-x-2 -bottom-[1px] h-[2px] rounded-full bg-[#3B82F6]"
+                    className="absolute inset-x-2 -bottom-[1px] h-[2px] bg-[#E0441A]"
                   />
                 ) : null}
               </button>
@@ -478,14 +484,14 @@ export default function AdminConsolePage() {
               transition={{ duration: 0.16, ease: EASE }}
             >
               {searchRows.length === 0 ? (
-                <p className="py-10 text-center text-xs text-[#64748B]">
+                <p className="py-10 text-center text-xs text-[#74716B]">
                   No buyer RFQ searches recorded yet. Run a search on /procurement to see live telemetry appear here.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-white/[0.08] font-mono text-[11px] text-[#64748B]">
+                      <tr className="border-b border-[#CFCAC0] font-mono text-[11px] text-[#74716B]">
                         <th className="py-2.5 pr-4 font-medium">Timestamp</th>
                         <th className="py-2.5 pr-4 font-medium">Customer / Visitor</th>
                         <th className="py-2.5 pr-4 font-medium">Buyer Query</th>
@@ -493,30 +499,30 @@ export default function AdminConsolePage() {
                         <th className="py-2.5 font-medium">Matches / Blocker Diagnostic</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody className="divide-y divide-[#CFCAC0]/75">
                       {searchRows.map((row, i) => (
-                        <tr key={`${row.time}-${i}`} className="transition-colors hover:bg-white/[0.03]">
-                          <td className="py-2.5 pr-4 font-mono text-[11px] tabular-nums text-[#64748B]">
+                        <tr key={`${row.time}-${i}`} className="transition-colors hover:bg-[#E2DED5]/55">
+                          <td className="py-2.5 pr-4 font-mono text-[11px] tabular-nums text-[#74716B]">
                             {row.time.slice(0, 19).replace("T", " ")}
                           </td>
-                          <td className="py-2.5 pr-4 font-mono text-[11px] text-[#CBD5E1]">
+                          <td className="py-2.5 pr-4 font-mono text-[11px] text-[#4A4945]">
                             {row.actor}
                           </td>
-                          <td className="py-2.5 pr-4 font-medium text-[#F8FAFC]">{row.query}</td>
+                          <td className="py-2.5 pr-4 font-medium text-[#141413]">{row.query}</td>
                           <td className="py-2.5 pr-4">
                             <span
                               className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
                                 row.status === "matches"
-                                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                                  ? "border-[#166534]/25 bg-[#166534]/10 text-[#166534]"
                                   : row.status === "clarify"
-                                  ? "border-amber-400/30 bg-amber-500/15 text-amber-300"
-                                  : "border-rose-500/25 bg-rose-500/10 text-rose-300"
+                                  ? "border-[#B45309]/25 bg-[#B45309]/10 text-[#B45309]"
+                                  : "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]"
                               }`}
                             >
                               {row.status}
                             </span>
                           </td>
-                          <td className="py-2.5 font-mono text-[11px] text-[#94A3B8]">
+                          <td className="py-2.5 font-mono text-[11px] text-[#4A4945]">
                             {row.matches || row.diagnostic || "—"}
                           </td>
                         </tr>
@@ -537,14 +543,14 @@ export default function AdminConsolePage() {
               transition={{ duration: 0.16, ease: EASE }}
             >
               {(data?.central_customers.length ?? 0) === 0 ? (
-                <p className="py-10 text-center text-xs text-[#64748B]">
+                <p className="py-10 text-center text-xs text-[#74716B]">
                   No registered customer accounts yet. Share /auth with testers so their profiles sync here automatically.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-white/[0.08] font-mono text-[11px] text-[#64748B]">
+                      <tr className="border-b border-[#CFCAC0] font-mono text-[11px] text-[#74716B]">
                         <th className="py-2.5 pr-4 font-medium">Name</th>
                         <th className="py-2.5 pr-4 font-medium">Email</th>
                         <th className="py-2.5 pr-4 font-medium">Company</th>
@@ -552,20 +558,20 @@ export default function AdminConsolePage() {
                         <th className="py-2.5 font-medium">Joined</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody className="divide-y divide-[#CFCAC0]/75">
                       {data?.central_customers.map((c) => (
-                        <tr key={c.id} className="transition-colors hover:bg-white/[0.03]">
-                          <td className="py-2.5 pr-4 font-medium text-[#F8FAFC]">
+                        <tr key={c.id} className="transition-colors hover:bg-[#E2DED5]/55">
+                          <td className="py-2.5 pr-4 font-medium text-[#141413]">
                             {c.full_name || "—"}
                           </td>
-                          <td className="py-2.5 pr-4 font-mono text-[#60A5FA]">{c.email}</td>
-                          <td className="py-2.5 pr-4 text-[#94A3B8]">{c.company || "—"}</td>
+                          <td className="py-2.5 pr-4 font-mono font-medium text-[#E0441A]">{c.email}</td>
+                          <td className="py-2.5 pr-4 text-[#4A4945]">{c.company || "—"}</td>
                           <td className="py-2.5 pr-4">
-                            <span className="inline-flex rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] capitalize text-[#CBD5E1]">
+                            <span className="inline-flex rounded-full border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-0.5 font-mono text-[10px] font-medium capitalize text-[#4A4945]">
                               {c.role}
                             </span>
                           </td>
-                          <td className="py-2.5 font-mono text-[11px] tabular-nums text-[#64748B]">
+                          <td className="py-2.5 font-mono text-[11px] tabular-nums text-[#74716B]">
                             {c.created_at.slice(0, 19).replace("T", " ")}
                           </td>
                         </tr>
@@ -586,38 +592,38 @@ export default function AdminConsolePage() {
               transition={{ duration: 0.16, ease: EASE }}
             >
               {feedbackRows.length === 0 ? (
-                <p className="py-10 text-center text-xs text-[#64748B]">
+                <p className="py-10 text-center text-xs text-[#74716B]">
                   No supplier feedback actions recorded yet.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-white/[0.08] font-mono text-[11px] text-[#64748B]">
+                      <tr className="border-b border-[#CFCAC0] font-mono text-[11px] text-[#74716B]">
                         <th className="py-2.5 pr-4 font-medium">Timestamp</th>
                         <th className="py-2.5 pr-4 font-medium">Customer / Visitor</th>
                         <th className="py-2.5 pr-4 font-medium">Supplier ID</th>
                         <th className="py-2.5 font-medium">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody className="divide-y divide-[#CFCAC0]/75">
                       {feedbackRows.map((f, i) => (
-                        <tr key={`${f.time}-${i}`} className="transition-colors hover:bg-white/[0.03]">
-                          <td className="py-2.5 pr-4 font-mono text-[11px] tabular-nums text-[#64748B]">
+                        <tr key={`${f.time}-${i}`} className="transition-colors hover:bg-[#E2DED5]/55">
+                          <td className="py-2.5 pr-4 font-mono text-[11px] tabular-nums text-[#74716B]">
                             {f.time.slice(0, 19).replace("T", " ")}
                           </td>
-                          <td className="py-2.5 pr-4 font-mono text-[#CBD5E1]">{f.actor}</td>
-                          <td className="py-2.5 pr-4 font-mono font-semibold text-[#60A5FA]">
+                          <td className="py-2.5 pr-4 font-mono text-[#4A4945]">{f.actor}</td>
+                          <td className="py-2.5 pr-4 font-mono font-semibold text-[#141413]">
                             {f.supplier}
                           </td>
                           <td className="py-2.5">
                             <span
                               className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold capitalize ${
                                 f.action === "accepted" || f.action === "shortlisted"
-                                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                                  ? "border-[#166534]/25 bg-[#166534]/10 text-[#166534]"
                                   : f.action === "rejected"
-                                  ? "border-rose-500/25 bg-rose-500/10 text-rose-300"
-                                  : "border-blue-400/30 bg-blue-500/15 text-blue-300"
+                                  ? "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]"
+                                  : "border-[#E0441A]/25 bg-[#E0441A]/10 text-[#E0441A]"
                               }`}
                             >
                               {f.action}

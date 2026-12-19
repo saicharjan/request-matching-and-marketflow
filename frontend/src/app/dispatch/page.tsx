@@ -38,17 +38,17 @@ function eventTypeBadgeClass(eventType: string): string {
   switch (eventType) {
     case "TRIP_COMPLETED":
     case "OFFER_ACCEPTED":
-      return "border-emerald-400/30 bg-emerald-500/15 text-[#34D399]";
+      return "border-[#166534]/25 bg-[#166534]/10 text-[#166534]";
     case "TRIP_CANCELLED":
     case "OFFER_REJECTED":
-      return "border-rose-400/30 bg-rose-500/15 text-[#FB7185]";
+      return "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]";
     case "INCENTIVE_REPOSITION":
-      return "border-amber-400/30 bg-amber-500/15 text-[#FBBF24]";
+      return "border-[#B45309]/25 bg-[#B45309]/10 text-[#B45309]";
     case "OFFER_SENT":
     case "TRIP_STARTED":
-      return "border-blue-400/30 bg-blue-500/15 text-[#60A5FA]";
+      return "border-[#E0441A]/25 bg-[#E0441A]/10 text-[#E0441A]";
     default:
-      return "border-white/10 bg-white/[0.05] text-[#94A3B8]";
+      return "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]";
   }
 }
 
@@ -173,12 +173,12 @@ export default function DispatchSimulatorPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#CFCAC0] pb-5">
         <div className="max-w-2xl">
-          <h1 className="font-display text-3xl font-semibold text-[#F8FAFC] sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold text-[#141413] sm:text-4xl">
             Delhi NCR Dispatch Simulator
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#94A3B8]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#4A4945]">
             Compare Greedy Nearest-Partner dispatch vs. Batched Bipartite (Kuhn-Munkres) allocation across Delhi NCR&apos;s six corridors.
           </p>
         </div>
@@ -206,7 +206,7 @@ export default function DispatchSimulatorPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-rose-400/30 bg-rose-500/15 p-4 text-xs font-medium text-[#FB7185]"
+            className="flex items-start gap-2.5 rounded-[6px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 p-4 text-xs font-medium text-[#B91C1C]"
           >
             <AlertCircle size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
             <span>{error}</span>
@@ -216,16 +216,16 @@ export default function DispatchSimulatorPage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Controls */}
-        <div className="mf-panel p-5 space-y-5 lg:col-span-4">
+        <div className="mf-panel space-y-5 p-5 lg:col-span-4">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal size={15} strokeWidth={1.75} className="text-[#60A5FA]" />
-            <h2 className="text-sm font-semibold text-[#F8FAFC]">
+            <SlidersHorizontal size={15} strokeWidth={1.75} className="text-[#4A4945]" />
+            <h2 className="font-display text-sm font-bold text-[#141413]">
               Scenario &amp; Dispatch Policy
             </h2>
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="ncr-scenario" className="text-xs font-medium text-[#94A3B8]">
+            <label htmlFor="ncr-scenario" className="text-xs font-medium text-[#4A4945]">
               NCR Traffic Scenario
             </label>
             <select
@@ -243,25 +243,25 @@ export default function DispatchSimulatorPage() {
               className="mf-input w-full px-3 py-2.5 text-xs font-medium"
             >
               {scenarios.map((s) => (
-                <option key={s.id} value={s.id} className="bg-[#0B101C] text-[#F8FAFC]">
+                <option key={s.id} value={s.id} className="bg-[#FBFAF7] text-[#141413]">
                   {s.name}
                 </option>
               ))}
             </select>
             {activeScenario ? (
               <div className="space-y-2 pt-1">
-                <p className="text-xs leading-relaxed text-[#64748B]">
+                <p className="text-xs leading-relaxed text-[#74716B]">
                   {activeScenario.description}
                 </p>
                 <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px]">
-                  <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[#94A3B8]">
+                  <span className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 text-[#4A4945]">
                     {activeScenario.num_partners} fleet
                   </span>
-                  <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[#94A3B8]">
+                  <span className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 text-[#4A4945]">
                     {activeScenario.request_rate_per_min} req/min
                   </span>
                   {activeScenario.spike_zone ? (
-                    <span className="rounded-md border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[#FBBF24]">
+                    <span className="rounded-[4px] border border-[#E0441A]/25 bg-[#E0441A]/10 px-2 py-0.5 text-[#E0441A]">
                       Spike: {activeScenario.spike_zone}
                     </span>
                   ) : null}
@@ -271,17 +271,17 @@ export default function DispatchSimulatorPage() {
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-[#94A3B8]">Allocation Strategy</span>
+            <span className="block text-xs font-medium text-[#4A4945]">Allocation Strategy</span>
             <div className="grid grid-cols-2 gap-2">
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.98 }}
                 aria-pressed={algorithm === "nearest"}
                 onClick={() => setAlgorithm("nearest")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
                   algorithm === "nearest"
-                    ? "border-amber-400/40 bg-amber-500/15 text-[#FBBF24]"
-                    : "border-white/[0.08] bg-white/[0.03] text-[#94A3B8] hover:border-white/20 hover:text-[#F8FAFC]"
+                    ? "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]"
+                    : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
                 }`}
               >
                 <Zap size={15} strokeWidth={1.75} />
@@ -293,10 +293,10 @@ export default function DispatchSimulatorPage() {
                 whileTap={{ scale: 0.98 }}
                 aria-pressed={algorithm === "batched"}
                 onClick={() => setAlgorithm("batched")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
                   algorithm === "batched"
-                    ? "border-blue-400/40 bg-blue-500/15 text-[#60A5FA]"
-                    : "border-white/[0.08] bg-white/[0.03] text-[#94A3B8] hover:border-white/20 hover:text-[#F8FAFC]"
+                    ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
+                    : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
                 }`}
               >
                 <Layers size={15} strokeWidth={1.75} />
@@ -314,12 +314,12 @@ export default function DispatchSimulatorPage() {
                 transition={{ duration: 0.2, ease: EASE_OUT }}
                 className="overflow-hidden"
               >
-                <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#05070C]/60 p-3">
+                <div className="space-y-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3">
                   <div className="flex justify-between text-xs">
-                    <label htmlFor="batch-window" className="font-medium text-[#94A3B8]">
+                    <label htmlFor="batch-window" className="font-medium text-[#4A4945]">
                       Batch Collection Window
                     </label>
-                    <span className="font-mono font-semibold tabular-nums text-[#60A5FA]">
+                    <span className="font-mono font-semibold tabular-nums text-[#E0441A]">
                       {batchWindow}s
                     </span>
                   </div>
@@ -340,7 +340,7 @@ export default function DispatchSimulatorPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="random-seed" className="text-xs font-medium text-[#94A3B8]">
+              <label htmlFor="random-seed" className="text-xs font-medium text-[#4A4945]">
                 Random Seed
               </label>
               <input
@@ -355,16 +355,16 @@ export default function DispatchSimulatorPage() {
             </div>
 
             <div>
-              <span className="block text-xs font-medium text-[#94A3B8]">Deficit Bonus</span>
+              <span className="block text-xs font-medium text-[#4A4945]">Deficit Bonus</span>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.98 }}
                 aria-pressed={incentiveEnabled}
                 onClick={() => setIncentiveEnabled((v) => !v)}
-                className={`mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
+                className={`mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
                   incentiveEnabled
-                    ? "border-emerald-400/40 bg-emerald-500/15 text-[#34D399]"
-                    : "border-white/[0.08] bg-white/[0.03] text-[#94A3B8] hover:border-white/20 hover:text-[#F8FAFC]"
+                    ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
+                    : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
                 }`}
               >
                 {incentiveEnabled ? <Check size={14} strokeWidth={2} /> : null}
@@ -382,12 +382,12 @@ export default function DispatchSimulatorPage() {
                 transition={{ duration: 0.2, ease: EASE_OUT }}
                 className="overflow-hidden"
               >
-                <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#05070C]/60 p-3">
+                <div className="space-y-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3">
                   <div className="flex justify-between text-xs">
-                    <label htmlFor="incentive-bonus" className="font-medium text-[#94A3B8]">
+                    <label htmlFor="incentive-bonus" className="font-medium text-[#4A4945]">
                       Repositioning Payout
                     </label>
-                    <span className="font-mono font-semibold tabular-nums text-[#FBBF24]">
+                    <span className="font-mono font-semibold tabular-nums text-[#B45309]">
                       ₹{incentiveBonus}
                     </span>
                   </div>
@@ -468,7 +468,7 @@ export default function DispatchSimulatorPage() {
                     setIsPlaying(false);
                     setPlaybackTimeS(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#94A3B8] transition-colors hover:bg-white/[0.06] hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#4A4945] transition-colors hover:bg-[#E2DED5] hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
                 >
                   <RotateCcw size={13} strokeWidth={1.75} />
                   <span>Full Snapshot</span>
@@ -476,7 +476,7 @@ export default function DispatchSimulatorPage() {
               </div>
 
               <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
-                <span className="min-w-[42px] font-mono text-xs font-semibold tabular-nums text-[#60A5FA]">
+                <span className="min-w-[42px] font-mono text-xs font-semibold tabular-nums text-[#E0441A]">
                   {playbackTimeS === null ? formatClock(maxDurationS) : formatClock(playbackTimeS)}
                 </span>
                 <input
@@ -492,12 +492,12 @@ export default function DispatchSimulatorPage() {
                   }}
                   className="w-full"
                 />
-                <span className="hidden font-mono text-[11px] tabular-nums text-[#64748B] sm:inline">
+                <span className="hidden font-mono text-[11px] tabular-nums text-[#74716B] sm:inline">
                   {formatClock(maxDurationS)}
                 </span>
               </div>
 
-              <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-0.5">
+              <div className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#E2DED5] p-0.5">
                 {([1, 5, 20] as const).map((spd) => {
                   const active = playbackSpeed === spd;
                   return (
@@ -506,15 +506,15 @@ export default function DispatchSimulatorPage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setPlaybackSpeed(spd)}
-                      className={`relative rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors ${
-                        active ? "text-[#60A5FA]" : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                      className={`relative rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                        active ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
                       }`}
                     >
                       {active ? (
                         <motion.span
                           layoutId="dispatch-speed-pill"
                           transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-full border border-blue-400/30 bg-blue-500/15"
+                          className="absolute inset-0 rounded-full bg-[#141413]"
                         />
                       ) : null}
                       <span className="relative z-10">{spd}x</span>
@@ -539,43 +539,43 @@ export default function DispatchSimulatorPage() {
             <div
               className={`mf-panel border-l-[3px] p-5 ${
                 cmp.p95_wait_reduction_s >= 0
-                  ? "border-l-[#34D399]"
-                  : "border-l-[#FBBF24]"
+                  ? "border-l-[#166534]"
+                  : "border-l-[#E0441A]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="max-w-3xl space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 font-mono text-xs text-[#94A3B8]">
-                    <GitCompare size={14} strokeWidth={1.75} className="text-[#60A5FA]" />
+                  <div className="inline-flex items-center gap-1.5 font-mono text-xs text-[#74716B]">
+                    <GitCompare size={14} strokeWidth={1.75} className="text-[#E0441A]" />
                     <span>Identical-Seed Counterfactual · Seed #{runData.seed}</span>
                   </div>
-                  <p className="text-sm leading-relaxed text-[#94A3B8]">
+                  <p className="text-sm leading-relaxed text-[#4A4945]">
                     {cmp.p95_wait_reduction_s > 0 ? (
                       <>
-                        <strong className="font-semibold text-[#F8FAFC]">
+                        <strong className="font-semibold text-[#141413]">
                           Batched Bipartite Matching
                         </strong>{" "}
                         beat{" "}
-                        <strong className="font-semibold text-[#F8FAFC]">Greedy Nearest</strong> on
+                        <strong className="font-semibold text-[#141413]">Greedy Nearest</strong> on
                         this exact Delhi NCR stream—cutting{" "}
-                        <span className="font-mono font-semibold text-[#34D399]">
+                        <span className="font-mono font-semibold text-[#166534]">
                           p95 tail wait by {cmp.p95_wait_reduction_s}s
                         </span>{" "}
-                        <span className="font-mono text-[#F8FAFC]">
+                        <span className="font-mono text-[#141413]">
                           ({cmp.nearest.p95_pickup_wait_s}s
                           <ArrowRight
                             size={13}
                             strokeWidth={1.75}
-                            className="mx-1 -mt-0.5 inline text-[#64748B]"
+                            className="mx-1 -mt-0.5 inline text-[#74716B]"
                           />
                           {cmp.batched.p95_pickup_wait_s}s)
                         </span>
                         , saving{" "}
-                        <span className="font-mono font-semibold text-[#60A5FA]">
+                        <span className="font-mono font-semibold text-[#E0441A]">
                           {cmp.avg_eta_reduction_s}s
                         </span>{" "}
                         mean pickup travel, and shifting completion by{" "}
-                        <span className="font-mono font-semibold text-[#34D399]">
+                        <span className="font-mono font-semibold text-[#166534]">
                           {cmp.completion_gain_pp >= 0 ? "+" : ""}
                           {cmp.completion_gain_pp} pp
                         </span>
@@ -584,13 +584,13 @@ export default function DispatchSimulatorPage() {
                     ) : (
                       <>
                         Under low contention on seed #{runData.seed},{" "}
-                        <strong className="font-semibold text-[#F8FAFC]">Greedy Nearest</strong>{" "}
+                        <strong className="font-semibold text-[#141413]">Greedy Nearest</strong>{" "}
                         kept p95 wait at{" "}
-                        <span className="font-mono font-semibold text-[#FBBF24]">
+                        <span className="font-mono font-semibold text-[#B45309]">
                           {cmp.nearest.p95_pickup_wait_s}s
                         </span>{" "}
                         vs.{" "}
-                        <span className="font-mono font-semibold text-[#60A5FA]">
+                        <span className="font-mono font-semibold text-[#141413]">
                           {cmp.batched.p95_pickup_wait_s}s
                         </span>
                         .
@@ -600,15 +600,15 @@ export default function DispatchSimulatorPage() {
                 </div>
 
                 <div className="flex gap-3 font-mono text-xs">
-                  <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5">
-                    <div className="text-[11px] font-medium text-[#FBBF24]">Greedy p95</div>
-                    <div className="mt-0.5 text-base font-semibold tabular-nums text-[#F8FAFC]">
+                  <div className="rounded-[4px] border border-[#E0441A]/25 bg-[#E0441A]/10 px-3.5 py-2.5">
+                    <div className="text-[11px] font-medium text-[#E0441A]">Greedy p95</div>
+                    <div className="mt-0.5 text-base font-semibold tabular-nums text-[#141413]">
                       {cmp.nearest.p95_pickup_wait_s}s
                     </div>
                   </div>
-                  <div className="rounded-xl border border-blue-400/30 bg-blue-500/15 px-3.5 py-2.5">
-                    <div className="text-[11px] font-medium text-[#60A5FA]">Batched p95</div>
-                    <div className="mt-0.5 text-base font-semibold tabular-nums text-[#F8FAFC]">
+                  <div className="rounded-[4px] border border-[#166534]/25 bg-[#166534]/10 px-3.5 py-2.5">
+                    <div className="text-[11px] font-medium text-[#166534]">Batched p95</div>
+                    <div className="mt-0.5 text-base font-semibold tabular-nums text-[#141413]">
                       {cmp.batched.p95_pickup_wait_s}s
                     </div>
                   </div>
@@ -664,14 +664,14 @@ export default function DispatchSimulatorPage() {
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="mf-panel overflow-x-auto p-5 lg:col-span-6">
               <div className="mb-3.5 flex items-center gap-2">
-                <MapPin size={15} strokeWidth={1.75} className="text-[#60A5FA]" />
-                <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                <MapPin size={15} strokeWidth={1.75} className="text-[#4A4945]" />
+                <h2 className="font-display text-sm font-bold text-[#141413]">
                   Delhi NCR Hub-by-Hub Wait Equity
                 </h2>
               </div>
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/[0.08] font-mono text-[11px] font-medium text-[#64748B]">
+                  <tr className="border-b border-[#CFCAC0] font-mono text-[11px] font-medium text-[#74716B]">
                     <th className="py-2.5 pr-3">NCR Hub</th>
                     <th className="py-2.5 pr-3">Done</th>
                     <th className="py-2.5 pr-3">Rate</th>
@@ -680,40 +680,42 @@ export default function DispatchSimulatorPage() {
                     <th className="py-2.5 text-right">p95</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-[#CFCAC0]/70">
                   {runData.metrics.zone_metrics.map((zm) => (
-                    <tr key={zm.zone_id} className="transition-colors hover:bg-white/[0.03]">
-                      <td className="py-2.5 pr-3 font-medium text-[#F8FAFC]">
-                        <span className="font-mono text-[11px] text-[#60A5FA]">{zm.zone_id}</span>
-                        <span className="mx-1.5 text-[#64748B]">·</span>
+                    <tr key={zm.zone_id} className="transition-colors hover:bg-[#EBE8E1]/70">
+                      <td className="py-2.5 pr-3 font-medium text-[#141413]">
+                        <span className="font-mono text-[11px] font-semibold text-[#E0441A]">
+                          {zm.zone_id}
+                        </span>
+                        <span className="mx-1.5 text-[#74716B]">·</span>
                         <span>{zm.zone_name}</span>
                       </td>
-                      <td className="py-2.5 pr-3 font-mono tabular-nums text-[#94A3B8]">
+                      <td className="py-2.5 pr-3 font-mono tabular-nums text-[#4A4945]">
                         {zm.completed}/{zm.requests}
                       </td>
                       <td className="py-2.5 pr-3">
                         <div className="flex items-center gap-2">
-                          <span className="w-9 font-mono font-semibold tabular-nums text-[#34D399]">
+                          <span className="w-9 font-mono font-semibold tabular-nums text-[#166534]">
                             {(zm.completion_rate * 100).toFixed(0)}%
                           </span>
-                          <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.07] sm:block">
+                          <div className="hidden h-1.5 w-14 overflow-hidden rounded-[2px] bg-[#E2DED5] sm:block">
                             <motion.div
                               initial={{ scaleX: 0 }}
                               animate={{ scaleX: Math.min(1, Math.max(0, zm.completion_rate)) }}
                               transition={{ duration: 0.65, ease: EASE_OUT }}
                               style={{ transformOrigin: "left" }}
-                              className="h-full w-full rounded-full bg-gradient-to-r from-[#3B82F6] to-[#34D399]"
+                              className="h-full w-full rounded-[2px] bg-[#166534]"
                             />
                           </div>
                         </div>
                       </td>
-                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#94A3B8]">
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#4A4945]">
                         {zm.avg_pickup_wait_s}s
                       </td>
-                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#94A3B8]">
+                      <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-[#4A4945]">
                         {zm.p90_pickup_wait_s}s
                       </td>
-                      <td className="py-2.5 text-right font-mono font-semibold tabular-nums text-[#FBBF24]">
+                      <td className="py-2.5 text-right font-mono font-semibold tabular-nums text-[#E0441A]">
                         {zm.p95_pickup_wait_s}s
                       </td>
                     </tr>
@@ -725,15 +727,17 @@ export default function DispatchSimulatorPage() {
             <div className="mf-panel p-5 lg:col-span-6">
               <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Activity size={15} strokeWidth={1.75} className="text-[#60A5FA]" />
-                  <h2 className="text-sm font-semibold text-[#F8FAFC]">Live Dispatch Timeline</h2>
-                  <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#94A3B8]">
+                  <Activity size={15} strokeWidth={1.75} className="text-[#4A4945]" />
+                  <h2 className="font-display text-sm font-bold text-[#141413]">
+                    Live Dispatch Timeline
+                  </h2>
+                  <span className="rounded-full border border-[#CFCAC0] bg-[#E2DED5] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#4A4945]">
                     {filteredEvents.length}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <Filter size={14} strokeWidth={1.75} className="text-[#64748B]" />
+                  <Filter size={14} strokeWidth={1.75} className="text-[#74716B]" />
                   <label htmlFor="dispatch-event-filter" className="sr-only">
                     Filter dispatch events
                   </label>
@@ -743,31 +747,31 @@ export default function DispatchSimulatorPage() {
                     onChange={(e) => setEventFilter(e.target.value)}
                     className="mf-input px-2.5 py-1.5 text-xs font-medium"
                   >
-                    <option value="ALL" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="ALL" className="bg-[#FBFAF7] text-[#141413]">
                       All Events
                     </option>
-                    <option value="REQUEST_GENERATED" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="REQUEST_GENERATED" className="bg-[#FBFAF7] text-[#141413]">
                       Order Arrivals
                     </option>
-                    <option value="OFFER_SENT" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="OFFER_SENT" className="bg-[#FBFAF7] text-[#141413]">
                       Offers Dispatched
                     </option>
-                    <option value="OFFER_ACCEPTED" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="OFFER_ACCEPTED" className="bg-[#FBFAF7] text-[#141413]">
                       Accepted
                     </option>
-                    <option value="OFFER_REJECTED" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="OFFER_REJECTED" className="bg-[#FBFAF7] text-[#141413]">
                       Rejected
                     </option>
-                    <option value="TRIP_STARTED" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="TRIP_STARTED" className="bg-[#FBFAF7] text-[#141413]">
                       Pickup Reached
                     </option>
-                    <option value="TRIP_COMPLETED" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="TRIP_COMPLETED" className="bg-[#FBFAF7] text-[#141413]">
                       Delivered
                     </option>
-                    <option value="TRIP_CANCELLED" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="TRIP_CANCELLED" className="bg-[#FBFAF7] text-[#141413]">
                       Cancelled
                     </option>
-                    <option value="INCENTIVE_REPOSITION" className="bg-[#0B101C] text-[#F8FAFC]">
+                    <option value="INCENTIVE_REPOSITION" className="bg-[#FBFAF7] text-[#141413]">
                       Bonus Reposition
                     </option>
                   </select>
@@ -775,7 +779,7 @@ export default function DispatchSimulatorPage() {
               </div>
 
               {filteredEvents.length === 0 ? (
-                <div className="flex h-64 items-center justify-center rounded-xl border border-white/[0.08] bg-[#05070C]/60 p-6 text-center text-xs text-[#64748B]">
+                <div className="flex h-64 items-center justify-center rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-6 text-center text-xs text-[#74716B]">
                   No dispatch events match the selected filter or replay clock.
                 </div>
               ) : (
@@ -783,19 +787,19 @@ export default function DispatchSimulatorPage() {
                   {filteredEvents.map((ev, i) => (
                     <div
                       key={`${ev.sim_time_s}-${i}`}
-                      className="flex items-start gap-2 rounded-xl border border-white/[0.08] bg-[#05070C]/60 px-3 py-2 transition-colors hover:border-white/[0.15]"
+                      className="flex items-start gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-3 py-2 transition-colors hover:border-[#A9A396]"
                     >
-                      <span className="shrink-0 font-semibold tabular-nums text-[#60A5FA]">
+                      <span className="shrink-0 font-semibold tabular-nums text-[#E0441A]">
                         {ev.formatted_time}
                       </span>
                       <span
-                        className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${eventTypeBadgeClass(
+                        className={`shrink-0 rounded-[4px] border px-1.5 py-0.5 text-[10px] font-medium ${eventTypeBadgeClass(
                           ev.event_type
                         )}`}
                       >
                         {ev.event_type}
                       </span>
-                      <span className="leading-relaxed text-[#F8FAFC]">{ev.message}</span>
+                      <span className="leading-relaxed text-[#141413]">{ev.message}</span>
                     </div>
                   ))}
                 </div>

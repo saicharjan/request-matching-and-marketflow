@@ -50,12 +50,12 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 function stockBadgeClass(availability: string): string {
   const norm = availability.toLowerCase();
   if (norm.includes("in_stock") || norm === "available" || norm === "ready") {
-    return "border-emerald-400/30 bg-emerald-500/15 text-[#34D399]";
+    return "border-[#166534]/25 bg-[#166534]/10 text-[#166534]";
   }
   if (norm.includes("limited") || norm.includes("low") || norm.includes("made")) {
-    return "border-amber-400/30 bg-amber-500/15 text-[#FBBF24]";
+    return "border-[#B45309]/25 bg-[#B45309]/10 text-[#B45309]";
   }
-  return "border-white/10 bg-white/[0.05] text-[#94A3B8]";
+  return "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]";
 }
 
 export default function ProcurementPage() {
@@ -139,12 +139,12 @@ export default function ProcurementPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#CFCAC0] pb-5">
         <div className="max-w-2xl">
-          <h1 className="font-display text-3xl font-semibold text-[#F8FAFC] sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold text-[#141413] sm:text-4xl">
             Delhi NCR B2B RFQ Matcher
           </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#94A3B8]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#4A4945]">
             Qualify English, Hindi &amp; Hinglish buyer enquiries and rank eligible manufacturers across Bawana, Okhla, Noida, Mayapuri, Gurugram &amp; Faridabad.
           </p>
         </div>
@@ -152,22 +152,22 @@ export default function ProcurementPage() {
         <div
           role="tablist"
           aria-label="Procurement workspace views"
-          className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] p-1 text-xs"
+          className="inline-flex items-center rounded-full border border-[#CFCAC0] bg-[#E2DED5] p-1 text-xs"
         >
           <button
             type="button"
             role="tab"
             aria-selected={tab === "assistant"}
             onClick={() => setTab("assistant")}
-            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
-              tab === "assistant" ? "text-[#F8FAFC]" : "text-[#94A3B8] hover:text-[#F8FAFC]"
+            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+              tab === "assistant" ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
             }`}
           >
             {tab === "assistant" ? (
               <motion.span
                 layoutId="procurement-tab-pill"
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full border border-blue-400/30 bg-blue-500/15"
+                className="absolute inset-0 rounded-full bg-[#141413]"
               />
             ) : null}
             <MessageSquare size={15} strokeWidth={1.75} className="relative z-10" />
@@ -179,20 +179,26 @@ export default function ProcurementPage() {
             role="tab"
             aria-selected={tab === "catalog"}
             onClick={() => setTab("catalog")}
-            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
-              tab === "catalog" ? "text-[#F8FAFC]" : "text-[#94A3B8] hover:text-[#F8FAFC]"
+            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+              tab === "catalog" ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
             }`}
           >
             {tab === "catalog" ? (
               <motion.span
                 layoutId="procurement-tab-pill"
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full border border-blue-400/30 bg-blue-500/15"
+                className="absolute inset-0 rounded-full bg-[#141413]"
               />
             ) : null}
             <Building2 size={15} strokeWidth={1.75} className="relative z-10" />
             <span className="relative z-10">NCR Supplier Directory</span>
-            <span className="relative z-10 rounded-full border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#94A3B8]">
+            <span
+              className={`relative z-10 rounded-full border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                tab === "catalog"
+                  ? "border-[#F5F3EE]/25 bg-[#F5F3EE]/15 text-[#F5F3EE]"
+                  : "border-[#CFCAC0] bg-[#F5F3EE] text-[#4A4945]"
+              }`}
+            >
               {catalog.length}
             </span>
           </button>
@@ -211,11 +217,11 @@ export default function ProcurementPage() {
           >
             {/* Left Pane */}
             <div className="space-y-5 lg:col-span-5">
-              <div className="mf-panel p-5 space-y-4">
+              <div className="mf-panel space-y-4 p-5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Search size={15} strokeWidth={1.75} className="text-[#60A5FA]" />
-                    <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                    <Search size={15} strokeWidth={1.75} className="text-[#4A4945]" />
+                    <h2 className="font-display text-sm font-bold text-[#141413]">
                       Buyer Requirement
                     </h2>
                   </div>
@@ -223,7 +229,7 @@ export default function ProcurementPage() {
                     <button
                       type="button"
                       onClick={resetConversation}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#60A5FA] transition-colors hover:text-[#93C5FD] focus-visible:outline-none focus-visible:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
                     >
                       <RotateCcw size={14} strokeWidth={1.75} />
                       <span>New enquiry</span>
@@ -245,10 +251,10 @@ export default function ProcurementPage() {
                           setInput(preset.text);
                           void runMatch(preset.text, true);
                         }}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]/60 ${
+                        className={`rounded-[4px] border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
                           isSelected
-                            ? "border-blue-400/35 bg-blue-500/15 text-[#60A5FA]"
-                            : "border-white/10 bg-white/[0.04] text-[#94A3B8] hover:border-white/20 hover:bg-white/[0.07] hover:text-[#F8FAFC]"
+                            ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
+                            : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:bg-[#E2DED5] hover:text-[#141413]"
                         }`}
                       >
                         {preset.label}
@@ -322,10 +328,10 @@ export default function ProcurementPage() {
                       transition={{ duration: 0.22, ease: EASE_OUT }}
                       className="overflow-hidden"
                     >
-                      <div className="space-y-2 border-t border-white/[0.08] pt-3.5">
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                      <div className="space-y-2 border-t border-[#CFCAC0] pt-3.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-[#74716B]">
                           <span className="font-medium">Multi-turn thread</span>
-                          <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8]">
+                          <span className="rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2 py-0.5 font-mono text-[10px] text-[#4A4945]">
                             {sessionId}
                           </span>
                         </div>
@@ -336,9 +342,9 @@ export default function ProcurementPage() {
                               initial={{ opacity: 0, y: 6 }}
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ duration: 0.2, ease: EASE_OUT }}
-                              className="rounded-xl border border-white/[0.08] bg-[#05070C]/60 px-3 py-2 text-xs text-[#F8FAFC]"
+                              className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-3 py-2 text-xs text-[#141413]"
                             >
-                              <span className="mr-2 font-mono font-semibold text-[#60A5FA]">
+                              <span className="mr-2 font-mono font-semibold text-[#E0441A]">
                                 #{i + 1}
                               </span>
                               <span>{t}</span>
@@ -352,16 +358,16 @@ export default function ProcurementPage() {
               </div>
 
               {/* Ranking Priority Sliders */}
-              <div className="mf-panel p-5 space-y-4">
+              <div className="mf-panel space-y-4 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <SlidersHorizontal size={15} strokeWidth={1.75} className="text-[#60A5FA]" />
-                      <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                      <SlidersHorizontal size={15} strokeWidth={1.75} className="text-[#4A4945]" />
+                      <h2 className="font-display text-sm font-bold text-[#141413]">
                         Supplier Ranking Priorities
                       </h2>
                     </div>
-                    <p className="mt-1 text-xs text-[#64748B]">
+                    <p className="mt-1 text-xs text-[#74716B]">
                       Tune trade-offs between unit price, stock certainty &amp; fulfilment history.
                     </p>
                   </div>
@@ -373,7 +379,7 @@ export default function ProcurementPage() {
                         void runMatch(turns[turns.length - 1], false, DEFAULT_WEIGHTS);
                       }
                     }}
-                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#60A5FA] transition-colors hover:text-[#93C5FD] focus-visible:outline-none focus-visible:underline"
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
                   >
                     <RotateCcw size={13} strokeWidth={1.75} />
                     <span>Reset</span>
@@ -387,7 +393,7 @@ export default function ProcurementPage() {
                       <div key={key} className="grid grid-cols-12 items-center gap-2.5 text-xs">
                         <label
                           htmlFor={`weight-${key}`}
-                          className="col-span-4 font-medium capitalize text-[#94A3B8]"
+                          className="col-span-4 font-medium capitalize text-[#4A4945]"
                         >
                           {key}
                         </label>
@@ -407,8 +413,8 @@ export default function ProcurementPage() {
                           className="col-span-6"
                         />
                         <span
-                          className={`col-span-2 text-right font-mono text-[11px] font-medium tabular-nums ${
-                            pct > 0 ? "text-[#F8FAFC]" : "text-[#64748B]"
+                          className={`col-span-2 text-right font-mono text-[11px] font-semibold tabular-nums ${
+                            pct > 0 ? "text-[#141413]" : "text-[#74716B]"
                           }`}
                         >
                           {pct}%
@@ -442,7 +448,7 @@ export default function ProcurementPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-xl border border-rose-400/30 bg-rose-500/15 p-4 text-xs font-medium text-[#FB7185]"
+                    className="flex items-start gap-2.5 rounded-[6px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 p-4 text-xs font-medium text-[#B91C1C]"
                   >
                     <AlertCircle size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
                     <span>{error}</span>
@@ -452,42 +458,42 @@ export default function ProcurementPage() {
 
               {loading ? (
                 <div className="space-y-4" aria-busy="true" aria-label="Analyzing RFQ">
-                  <div className="mf-panel p-5 space-y-4">
+                  <div className="mf-panel space-y-4 p-5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex gap-2">
-                        <div className="h-6 w-24 animate-pulse rounded-full bg-white/[0.06]" />
-                        <div className="h-6 w-28 animate-pulse rounded-full bg-white/[0.06]" />
-                        <div className="h-6 w-28 animate-pulse rounded-full bg-white/[0.06]" />
+                        <div className="h-6 w-24 animate-pulse rounded-full bg-[#E2DED5]" />
+                        <div className="h-6 w-28 animate-pulse rounded-full bg-[#E2DED5]" />
+                        <div className="h-6 w-28 animate-pulse rounded-full bg-[#E2DED5]" />
                       </div>
-                      <div className="h-6 w-24 animate-pulse rounded-full bg-white/[0.06]" />
+                      <div className="h-6 w-24 animate-pulse rounded-full bg-[#E2DED5]" />
                     </div>
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                       {[0, 1, 2, 3].map((idx) => (
                         <div
                           key={idx}
-                          className="h-16 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.03]"
+                          className="h-16 animate-pulse rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]"
                         />
                       ))}
                     </div>
                   </div>
                   {[0, 1].map((cardIdx) => (
-                    <div key={cardIdx} className="mf-panel p-5 space-y-4">
+                    <div key={cardIdx} className="mf-panel space-y-4 p-5">
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-2">
-                          <div className="h-5 w-48 animate-pulse rounded-md bg-white/[0.06]" />
-                          <div className="h-3.5 w-64 animate-pulse rounded-md bg-white/[0.04]" />
+                          <div className="h-5 w-48 animate-pulse rounded-[4px] bg-[#E2DED5]" />
+                          <div className="h-3.5 w-64 animate-pulse rounded-[4px] bg-[#EBE8E1]" />
                         </div>
                         <div className="space-y-2 text-right">
-                          <div className="ml-auto h-6 w-20 animate-pulse rounded-md bg-white/[0.06]" />
-                          <div className="ml-auto h-3.5 w-28 animate-pulse rounded-md bg-white/[0.04]" />
+                          <div className="ml-auto h-6 w-20 animate-pulse rounded-[4px] bg-[#E2DED5]" />
+                          <div className="ml-auto h-3.5 w-28 animate-pulse rounded-[4px] bg-[#EBE8E1]" />
                         </div>
                       </div>
-                      <div className="h-2 w-full animate-pulse rounded-full bg-white/[0.06]" />
-                      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-white/[0.06] bg-[#05070C]/50 p-3 sm:grid-cols-4">
+                      <div className="h-2 w-full animate-pulse rounded-[2px] bg-[#E2DED5]" />
+                      <div className="grid grid-cols-2 gap-2.5 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3 sm:grid-cols-4">
                         {[0, 1, 2, 3].map((sigIdx) => (
                           <div
                             key={sigIdx}
-                            className="mx-auto h-8 w-16 animate-pulse rounded-md bg-white/[0.04]"
+                            className="mx-auto h-8 w-16 animate-pulse rounded-[4px] bg-[#E2DED5]"
                           />
                         ))}
                       </div>
@@ -502,7 +508,7 @@ export default function ProcurementPage() {
                   className="space-y-5"
                 >
                   {/* 3-Stage Pipeline Indicator + Extracted Slots */}
-                  <div className="mf-panel p-5 space-y-4">
+                  <div className="mf-panel space-y-4 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
                         {[
@@ -514,8 +520,8 @@ export default function ProcurementPage() {
                             key={st.label}
                             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
                               st.done
-                                ? "border-blue-400/30 bg-blue-500/15 text-[#60A5FA]"
-                                : "border-white/[0.08] bg-white/[0.03] text-[#64748B]"
+                                ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
+                                : "border-[#CFCAC0] bg-[#EBE8E1] text-[#74716B]"
                             }`}
                           >
                             {st.done ? <Check size={12} strokeWidth={2} /> : null}
@@ -524,21 +530,21 @@ export default function ProcurementPage() {
                         ))}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#94A3B8]">
-                        <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[#F8FAFC]">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#4A4945]">
+                        <span className="rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2 py-0.5 font-semibold text-[#141413]">
                           {result.extracted.language.toUpperCase()}
                         </span>
-                        <span className="inline-flex items-center gap-1 tabular-nums text-[#64748B]">
+                        <span className="inline-flex items-center gap-1 tabular-nums text-[#74716B]">
                           <Clock size={12} strokeWidth={1.75} />
                           <span>{result.latency_ms} ms</span>
                         </span>
                         <span
                           className={`rounded-full border px-2.5 py-0.5 font-medium ${
                             result.status === "matches"
-                              ? "border-emerald-400/30 bg-emerald-500/15 text-[#34D399]"
+                              ? "border-[#166534]/25 bg-[#166534]/10 text-[#166534]"
                               : result.status === "clarify"
-                              ? "border-amber-400/30 bg-amber-500/15 text-[#FBBF24]"
-                              : "border-rose-400/30 bg-rose-500/15 text-[#FB7185]"
+                              ? "border-[#B45309]/25 bg-[#B45309]/10 text-[#B45309]"
+                              : "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]"
                           }`}
                         >
                           {result.status === "matches"
@@ -580,18 +586,18 @@ export default function ProcurementPage() {
                       ].map((slot) => (
                         <div
                           key={slot.label}
-                          className={`rounded-xl border p-3 ${
+                          className={`rounded-[4px] border p-3 ${
                             slot.missing
-                              ? "border-amber-400/30 bg-amber-500/10"
-                              : "border-white/[0.08] bg-[#05070C]/60"
+                              ? "border-[#E0441A]/25 bg-[#E0441A]/10"
+                              : "border-[#CFCAC0] bg-[#EBE8E1]"
                           }`}
                         >
-                          <div className="text-[11px] font-medium text-[#64748B]">
+                          <div className="text-[11px] font-medium text-[#74716B]">
                             {slot.label}
                           </div>
                           <div
                             className={`mt-1 font-mono text-xs font-semibold ${
-                              slot.missing ? "text-[#FBBF24]" : "text-[#F8FAFC]"
+                              slot.missing ? "text-[#E0441A]" : "text-[#141413]"
                             }`}
                           >
                             {slot.value}
@@ -606,15 +612,15 @@ export default function ProcurementPage() {
                           initial={{ opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
-                          className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-500/15 px-4 py-3 text-sm text-[#F8FAFC]"
+                          className="flex items-start gap-2.5 rounded-[4px] border border-[#B45309]/25 bg-[#B45309]/10 px-4 py-3 text-sm text-[#141413]"
                         >
                           <AlertTriangle
                             size={16}
                             strokeWidth={1.75}
-                            className="mt-0.5 shrink-0 text-[#FBBF24]"
+                            className="mt-0.5 shrink-0 text-[#B45309]"
                           />
                           <div>
-                            <span className="font-semibold text-[#FBBF24]">
+                            <span className="font-semibold text-[#B45309]">
                               Follow-up required:{" "}
                             </span>
                             <span>{result.question}</span>
@@ -627,15 +633,15 @@ export default function ProcurementPage() {
                           initial={{ opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
-                          className="flex items-start gap-2.5 rounded-xl border border-rose-400/30 bg-rose-500/15 px-4 py-3 text-sm text-[#F8FAFC]"
+                          className="flex items-start gap-2.5 rounded-[4px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 px-4 py-3 text-sm text-[#141413]"
                         >
                           <AlertCircle
                             size={16}
                             strokeWidth={1.75}
-                            className="mt-0.5 shrink-0 text-[#FB7185]"
+                            className="mt-0.5 shrink-0 text-[#B91C1C]"
                           />
                           <div>
-                            <span className="font-semibold text-[#FB7185]">
+                            <span className="font-semibold text-[#B91C1C]">
                               Eligibility blocker:{" "}
                             </span>
                             <span>{result.diagnostic}</span>
@@ -666,87 +672,89 @@ export default function ProcurementPage() {
                                 ease: EASE_OUT,
                               },
                             }}
-                            className="mf-panel mf-panel-interactive p-5 space-y-4"
+                            className="mf-panel mf-panel-interactive space-y-4 p-5"
                           >
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div>
                                 <div className="flex flex-wrap items-center gap-2.5">
                                   <span
-                                    className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-xs font-semibold tabular-nums ${
+                                    className={`flex h-6 w-6 items-center justify-center rounded-[4px] border font-mono text-xs font-semibold tabular-nums ${
                                       idx === 0
-                                        ? "border-blue-400/40 bg-blue-500/15 text-[#60A5FA]"
-                                        : "border-white/10 bg-white/[0.05] text-[#94A3B8]"
+                                        ? "border-[#E0441A] bg-[#E0441A] text-white"
+                                        : "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]"
                                     }`}
                                   >
                                     {idx + 1}
                                   </span>
-                                  <h3 className="font-display text-base font-semibold text-[#F8FAFC]">
+                                  <h3 className="font-display text-base font-bold text-[#141413]">
                                     {m.name}
                                   </h3>
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 font-mono text-[11px] text-[#94A3B8]">
-                                    <MapPin size={11} strokeWidth={1.75} className="text-[#64748B]" />
+                                  <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 font-mono text-[11px] text-[#4A4945]">
+                                    <MapPin size={11} strokeWidth={1.75} className="text-[#74716B]" />
                                     <span>{m.city}</span>
                                   </span>
                                 </div>
-                                <p className="mt-1.5 text-xs text-[#64748B]">
+                                <p className="mt-1.5 text-xs text-[#74716B]">
                                   {m.product_name} · {m.specs.join(", ")} · MOQ{" "}
                                   {m.moq.toLocaleString()}–{m.capacity.toLocaleString()} {m.unit}
                                 </p>
                               </div>
 
                               <div className="text-right">
-                                <div className="font-mono text-2xl font-semibold tabular-nums text-[#F8FAFC]">
+                                <div className="font-mono text-2xl font-semibold tabular-nums text-[#141413]">
                                   <AnimatedNumber value={m.score * 100} decimals={1} />
-                                  <span className="text-xs font-normal text-[#64748B]"> / 100</span>
+                                  <span className="text-xs font-normal text-[#74716B]"> / 100</span>
                                 </div>
-                                <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#94A3B8]">
+                                <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#4A4945]">
                                   ₹{m.unit_price.toLocaleString()}/{m.unit} · {m.lead_time_days}d NCR delivery
                                 </div>
                               </div>
                             </div>
 
-                            {/* Animated Gradient Composite Score Bar */}
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                            {/* Precision Industrial Composite Score Bar */}
+                            <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#E2DED5]">
                               <motion.div
                                 initial={{ scaleX: 0 }}
                                 animate={{ scaleX: Math.min(1, Math.max(0, m.score)) }}
                                 transition={{ duration: 0.72, ease: EASE_OUT }}
                                 style={{ transformOrigin: "left" }}
-                                className="h-full w-full rounded-full bg-gradient-to-r from-[#3B82F6] via-[#60A5FA] to-[#34D399]"
+                                className={`h-full w-full rounded-[2px] ${
+                                  idx === 0 ? "bg-[#E0441A]" : "bg-[#141413]"
+                                }`}
                               />
                             </div>
 
                             {/* 4 Key Operational Signals */}
-                            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-white/[0.08] bg-[#05070C]/60 p-3 text-center text-xs sm:grid-cols-4">
+                            <div className="grid grid-cols-2 gap-2.5 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3 text-center text-xs sm:grid-cols-4">
                               <div>
-                                <div className="text-[11px] font-medium text-[#64748B]">
+                                <div className="text-[11px] font-medium text-[#74716B]">
                                   Stock Status
                                 </div>
-                                <div className="mt-1 font-mono font-semibold capitalize text-[#F8FAFC]">
+                                <div className="mt-1 font-mono font-semibold capitalize text-[#141413]">
                                   {m.availability.replace(/_/g, " ")}
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] font-medium text-[#64748B]">
+                                <div className="text-[11px] font-medium text-[#74716B]">
                                   Reply Est.
                                 </div>
-                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#60A5FA]">
+                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#141413]">
                                   {(m.response_probability * 100).toFixed(0)}%
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] font-medium text-[#64748B]">
+                                <div className="text-[11px] font-medium text-[#74716B]">
                                   Grade Quality
                                 </div>
-                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#F8FAFC]">
+                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#141413]">
                                   {(m.quality * 100).toFixed(0)}%
                                 </div>
                               </div>
                               <div>
-                                <div className="text-[11px] font-medium text-[#64748B]">
+                                <div className="text-[11px] font-medium text-[#74716B]">
                                   Fulfilment Rel.
                                 </div>
-                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#34D399]">
+                                <div className="mt-1 font-mono font-semibold tabular-nums text-[#166534]">
                                   {(m.reliability * 100).toFixed(0)}%
                                 </div>
                               </div>
@@ -757,7 +765,7 @@ export default function ProcurementPage() {
                                 {m.reasons.map((r) => (
                                   <span
                                     key={r}
-                                    className="rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#94A3B8]"
+                                    className="rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-0.5 text-[11px] font-medium text-[#4A4945]"
                                   >
                                     {r}
                                   </span>
@@ -767,7 +775,7 @@ export default function ProcurementPage() {
                                 type="button"
                                 aria-expanded={showBreakdown}
                                 onClick={() => setExpandedBreakdownId(showBreakdown ? null : m.id)}
-                                className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#60A5FA] transition-colors hover:text-[#93C5FD] focus-visible:outline-none focus-visible:underline"
+                                className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
                               >
                                 <span>{showBreakdown ? "Hide math" : "Score breakdown"}</span>
                                 {showBreakdown ? (
@@ -787,14 +795,14 @@ export default function ProcurementPage() {
                                   transition={{ duration: 0.22, ease: EASE_OUT }}
                                   className="overflow-hidden"
                                 >
-                                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#05070C]/60 p-3 font-mono text-[11px] sm:grid-cols-4">
+                                  <div className="grid grid-cols-2 gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3 font-mono text-[11px] sm:grid-cols-4">
                                     {Object.entries(m.score_breakdown).map(([k, pts]) => (
                                       <div
                                         key={k}
-                                        className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5"
+                                        className="flex items-center justify-between rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1.5"
                                       >
-                                        <span className="capitalize text-[#94A3B8]">{k}</span>
-                                        <span className="font-semibold tabular-nums text-[#60A5FA]">
+                                        <span className="capitalize text-[#4A4945]">{k}</span>
+                                        <span className="font-semibold tabular-nums text-[#E0441A]">
                                           +{(pts * 100).toFixed(1)}
                                         </span>
                                       </div>
@@ -804,16 +812,16 @@ export default function ProcurementPage() {
                               ) : null}
                             </AnimatePresence>
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#CFCAC0] pt-3.5">
                               <div className="flex flex-wrap gap-2">
                                 {(["quoted", "accepted", "rejected"] as const).map((action) => {
                                   const isSelected = currentFeedback === action;
                                   const activeStyle =
                                     action === "quoted"
-                                      ? "border-blue-400/40 bg-blue-500/15 text-[#60A5FA]"
+                                      ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
                                       : action === "accepted"
-                                      ? "border-emerald-400/40 bg-emerald-500/15 text-[#34D399]"
-                                      : "border-rose-400/40 bg-rose-500/15 text-[#FB7185]";
+                                      ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
+                                      : "border-[#B91C1C]/35 bg-[#B91C1C]/10 text-[#B91C1C]";
                                   return (
                                     <motion.button
                                       key={action}
@@ -837,7 +845,7 @@ export default function ProcurementPage() {
                                     initial={{ opacity: 0, x: 6 }}
                                     animate={{ opacity: 1, x: 0 }}
                                     exit={{ opacity: 0, x: 6 }}
-                                    className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#34D399]"
+                                    className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#166534]"
                                   >
                                     <CheckCircle2 size={15} strokeWidth={1.75} />
                                     <span>Saved ({currentFeedback})</span>
@@ -858,14 +866,14 @@ export default function ProcurementPage() {
                   transition={{ duration: 0.28, ease: EASE_OUT }}
                   className="mf-panel flex min-h-80 flex-col items-center justify-center p-8 text-center"
                 >
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 font-mono text-xs font-medium text-[#60A5FA]">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/25 bg-[#E0441A]/10 px-3 py-1 font-mono text-xs font-medium text-[#E0441A]">
                     <Package size={14} strokeWidth={1.75} />
                     <span>Ready for RFQ</span>
                   </div>
-                  <h3 className="mt-4 font-display text-lg font-semibold text-[#F8FAFC]">
+                  <h3 className="mt-4 font-display text-lg font-bold text-[#141413]">
                     Test a Delhi NCR Industrial Requirement
                   </h3>
-                  <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#94A3B8]">
+                  <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#4A4945]">
                     Select any preset chip on the left or write your own requirement in English, Hindi, or Hinglish to inspect multi-turn clarification, hard eligibility filtering, and weighted ranking.
                   </p>
                 </motion.div>
@@ -883,13 +891,13 @@ export default function ProcurementPage() {
           >
             <div className="overflow-x-auto p-5">
               {catalog.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#64748B]">
+                <div className="py-12 text-center text-xs text-[#74716B]">
                   Loading Delhi NCR supplier directory...
                 </div>
               ) : (
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-white/[0.08] font-mono text-[11px] font-medium text-[#64748B]">
+                    <tr className="border-b border-[#CFCAC0] font-mono text-[11px] font-medium text-[#74716B]">
                       <th className="py-3 pr-4">ID</th>
                       <th className="py-3 pr-4">Manufacturer / Trader</th>
                       <th className="py-3 pr-4">Product</th>
@@ -901,24 +909,24 @@ export default function ProcurementPage() {
                       <th className="py-3 text-right">Reply / Rel.</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
+                  <tbody className="divide-y divide-[#CFCAC0]/70">
                     {catalog.map((s) => (
-                      <tr key={s.id} className="transition-colors hover:bg-white/[0.03]">
-                        <td className="py-3 pr-4 font-mono font-semibold text-[#60A5FA]">
+                      <tr key={s.id} className="transition-colors hover:bg-[#EBE8E1]/70">
+                        <td className="py-3 pr-4 font-mono font-semibold text-[#E0441A]">
                           {s.id}
                         </td>
-                        <td className="py-3 pr-4 font-medium text-[#F8FAFC]">
+                        <td className="py-3 pr-4 font-medium text-[#141413]">
                           <span>{s.name}</span>
-                          <span className="ml-1.5 font-normal text-[#64748B]">({s.city})</span>
+                          <span className="ml-1.5 font-normal text-[#74716B]">({s.city})</span>
                         </td>
-                        <td className="py-3 pr-4 text-[#F8FAFC]">{s.product_name}</td>
-                        <td className="py-3 pr-4 font-mono text-[11px] text-[#94A3B8]">
+                        <td className="py-3 pr-4 text-[#141413]">{s.product_name}</td>
+                        <td className="py-3 pr-4 font-mono text-[11px] text-[#4A4945]">
                           {s.specs.join(", ")}
                         </td>
-                        <td className="py-3 pr-4 font-mono tabular-nums text-[#F8FAFC]">
+                        <td className="py-3 pr-4 font-mono tabular-nums text-[#141413]">
                           {s.moq.toLocaleString()}–{s.capacity.toLocaleString()} {s.unit}
                         </td>
-                        <td className="py-3 pr-4 font-mono font-medium tabular-nums text-[#F8FAFC]">
+                        <td className="py-3 pr-4 font-mono font-medium tabular-nums text-[#141413]">
                           ₹{s.unit_price.toLocaleString()}
                         </td>
                         <td className="py-3 pr-4">
@@ -930,13 +938,13 @@ export default function ProcurementPage() {
                             {s.availability.replace(/_/g, " ")}
                           </span>
                         </td>
-                        <td className="py-3 pr-4 text-[#94A3B8]">{s.serviceable.join(", ")}</td>
+                        <td className="py-3 pr-4 text-[#4A4945]">{s.serviceable.join(", ")}</td>
                         <td className="py-3 text-right font-mono tabular-nums">
-                          <span className="text-[#60A5FA]">
+                          <span className="font-semibold text-[#141413]">
                             {(s.response_probability * 100).toFixed(0)}%
                           </span>
-                          <span className="mx-1 text-[#64748B]">/</span>
-                          <span className="text-[#34D399]">
+                          <span className="mx-1 text-[#74716B]">/</span>
+                          <span className="font-semibold text-[#166534]">
                             {(s.reliability * 100).toFixed(0)}%
                           </span>
                         </td>

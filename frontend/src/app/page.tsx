@@ -4,11 +4,12 @@ import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { BipartiteSandbox } from "@/components/BipartiteSandbox";
 import { CityZoneMap } from "@/components/CityZoneMap";
-import { ClosingShaderBand } from "@/components/ClosingShaderBand";
+import { ClosingManifestBand } from "@/components/ClosingManifestBand";
 import { DrawnCorridorStage } from "@/components/DrawnCorridorStage";
 import { ScrollReveal } from "@/components/MotionPrimitives";
-import { NcrHeroStage3D } from "@/components/NcrHeroStage3D";
+import { NcrEditorialHero } from "@/components/NcrEditorialHero";
 import { apiFetch } from "@/lib/api";
 import type { SimulationRunResponse, ZoneInfo } from "@/lib/types";
 
@@ -17,7 +18,7 @@ const MODULE_ROWS = [
     num: "01",
     title: "Buyer & Supplier Intelligence",
     meta: "100% slot extraction · 100% Recall@5 · 15.7 ms p95",
-    metaColor: "text-emerald-400",
+    metaColor: "text-[#166534]",
     desc: "Parses noisy English, Hindi, and Hinglish industrial RFQs with unit conversion and negation handling, clarifies missing fields, enforces MOQ and NCR hub serviceability, and ranks suppliers across seven tunable weights.",
     href: "/procurement",
     cta: "Open RFQ matcher",
@@ -26,7 +27,7 @@ const MODULE_ROWS = [
     num: "02",
     title: "Real-Time 3D NCR Dispatch",
     meta: "-247.9s p95 surge wait · 6 NCR hubs · 7 scenarios",
-    metaColor: "text-sky-400",
+    metaColor: "text-[#E0441A]",
     desc: "Discrete-event Python heapq simulation across Delhi NCR's true coordinates. Compares greedy nearest-partner dispatch against 8-second batched Kuhn-Munkres bipartite matching on identical seeds with physical bonus repositioning.",
     href: "/dispatch",
     cta: "Open dispatch map",
@@ -35,7 +36,7 @@ const MODULE_ROWS = [
     num: "03",
     title: "Paired-Seed A/B Lab & Benchmarks",
     meta: "25 adversarial NCR profiles · Multi-seed variance",
-    metaColor: "text-amber-400",
+    metaColor: "text-[#4A4945]",
     desc: "Feeds identical partner fleets and arrival streams into both algorithms across multiple random seeds to isolate allocation gains from variance, alongside the 25-case multilingual procurement suite.",
     href: "/experiments",
     cta: "Open A/B lab",
@@ -76,106 +77,138 @@ export default function OverviewPage() {
   }
 
   return (
-    <div className="bg-[#05070C] text-[#F8FAFC]">
-      {/* Stage 1: Pinned 220svh Full-Bleed Three.js 3D WebGL Camera Flight & Solver Morph */}
-      <NcrHeroStage3D />
+    <div className="bg-[#EBE8E1] text-[#141413]">
+      {/* Stage 1: Pinned 185svh Hasselblad Editorial Hero + Scroll Zoom & Hairline Trajectory */}
+      <NcrEditorialHero />
 
-      {/* Stage 2: Full-Width Real 3D Satellite Delhi NCR Corridor Map */}
+      {/* Stage 2: Interactive Draggable Kuhn-Munkres vs Greedy Blueprint Sandbox */}
       <section
-        id="satellite-stage"
-        className="mx-auto max-w-[1380px] space-y-5 px-4 py-20 sm:px-8"
+        id="solver-sandbox"
+        className="mx-auto max-w-[1400px] space-y-6 px-4 py-20 sm:px-8"
       >
-        <ScrollReveal className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-2">
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#60A5FA]">
-              Live Satellite Geospatial Layer
+        <ScrollReveal className="grid gap-6 lg:grid-cols-12 lg:items-end">
+          <div className="space-y-2 lg:col-span-7">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E0441A]">
+              Live Algorithm Playground
             </p>
-            <h2 className="font-display text-[clamp(28px,4.2vw,50px)] font-semibold leading-[1.02] text-white">
-              Delhi NCR in 3D satellite perspective
+            <h2 className="font-display text-[clamp(28px,4.2vw,50px)] font-bold leading-[1.0] text-[#141413]">
+              Grab a van. Break greedy matching yourself.
             </h2>
           </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => void runQuickPreview("batched")}
-              disabled={simulating}
-              className="mf-btn-accent px-4 py-2 text-xs disabled:opacity-50"
-            >
-              {simulating ? "Simulating 60m NCR..." : "Overlay Batched Surge"}
-            </button>
-            <button
-              type="button"
-              onClick={() => void runQuickPreview("nearest")}
-              disabled={simulating}
-              className="mf-btn-secondary px-4 py-2 text-xs disabled:opacity-50"
-            >
-              Compare Greedy
-            </button>
-          </div>
-        </ScrollReveal>
-
-        <ScrollReveal delay={0.08}>
-          <CityZoneMap
-            zones={previewRun?.zones ?? zones}
-            zoneMetrics={previewRun?.metrics.zone_metrics ?? []}
-            partners={previewRun?.partners ?? []}
-            segments={previewRun?.segments ?? []}
-            requests={previewRun?.requests_sample ?? []}
-            algorithm={previewRun?.algorithm ?? "batched"}
-            spikeZone="Z2"
-            heightClass="h-[500px] sm:h-[620px]"
-          />
-        </ScrollReveal>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-5 text-xs text-[#94A3B8]">
-          <p className="leading-relaxed">
-            {previewRun ? (
-              <>
-                Active overlay:{" "}
-                <strong className="font-semibold text-white">
-                  {previewRun.algorithm === "batched" ? "Batched Bipartite (8s)" : "Greedy Nearest"}
-                </strong>{" "}
-                on Connaught Place surge ·{" "}
-                <span className="font-mono text-white">
-                  {(previewRun.metrics.match_completion_rate * 100).toFixed(1)}% completion
-                </span>{" "}
-                ·{" "}
-                <span className="font-mono text-emerald-400">
-                  {Math.round(previewRun.metrics.p95_pickup_wait_s)}s p95 wait
-                </span>
-              </>
-            ) : (
-              <>
-                Real Esri World Imagery over Rohini, Connaught Place, Noida Sec-62, Mayapuri, Udyog
-                Vihar, and Okhla. Click any 3D extruded hub tower to fly in and inspect telemetry.
-              </>
-            )}
+          <p className="text-sm leading-relaxed text-[#4A4945] lg:col-span-5">
+            Drag any carbon delivery van or safety-orange order across the Delhi NCR schematic
+            below. Toggle between <strong>Kuhn-Munkres Optimal</strong> and{" "}
+            <strong>Greedy Nearest</strong> to see total fleet deadhead distance re-solve live at
+            60fps.
           </p>
-          <Link
-            href="/dispatch"
-            className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#60A5FA] hover:text-white transition"
-          >
-            Full replay scrubber &amp; 7 scenarios <ArrowUpRight className="size-3.5" />
-          </Link>
+        </ScrollReveal>
+
+        <ScrollReveal delay={0.06}>
+          <BipartiteSandbox />
+        </ScrollReveal>
+      </section>
+
+      {/* Stage 3: High-Contrast Matte Carbon Band — Live 3D Satellite Delhi NCR Map */}
+      <section
+        id="satellite-stage"
+        className="border-t border-b border-[#2B2B28] bg-[#141413] py-20 text-[#EBE8E1]"
+      >
+        <div className="mx-auto max-w-[1400px] space-y-5 px-4 sm:px-8">
+          <ScrollReveal className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E0441A]">
+                Live Satellite Geospatial Layer
+              </p>
+              <h2 className="font-display text-[clamp(28px,4.2vw,50px)] font-bold leading-[1.0] text-[#EBE8E1]">
+                Delhi NCR in 3D satellite perspective
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void runQuickPreview("batched")}
+                disabled={simulating}
+                className="mf-btn-accent px-4 py-2 text-xs disabled:opacity-50"
+              >
+                {simulating ? "Simulating 60m NCR..." : "Overlay Batched Surge"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void runQuickPreview("nearest")}
+                disabled={simulating}
+                className="rounded-full border border-[#EBE8E1]/25 px-4 py-2 text-xs font-medium text-[#EBE8E1] transition hover:border-[#EBE8E1] hover:bg-[#EBE8E1] hover:text-[#141413] disabled:opacity-50"
+              >
+                Compare Greedy
+              </button>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal delay={0.08}>
+            <CityZoneMap
+              zones={previewRun?.zones ?? zones}
+              zoneMetrics={previewRun?.metrics.zone_metrics ?? []}
+              partners={previewRun?.partners ?? []}
+              segments={previewRun?.segments ?? []}
+              requests={previewRun?.requests_sample ?? []}
+              algorithm={previewRun?.algorithm ?? "batched"}
+              spikeZone="Z2"
+              heightClass="h-[500px] sm:h-[620px]"
+            />
+          </ScrollReveal>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-[#A9A396]">
+            <p className="leading-relaxed">
+              {previewRun ? (
+                <>
+                  Active overlay:{" "}
+                  <strong className="font-semibold text-[#EBE8E1]">
+                    {previewRun.algorithm === "batched"
+                      ? "Batched Bipartite (8s)"
+                      : "Greedy Nearest"}
+                  </strong>{" "}
+                  on Connaught Place surge ·{" "}
+                  <span className="font-mono text-[#EBE8E1]">
+                    {(previewRun.metrics.match_completion_rate * 100).toFixed(1)}% completion
+                  </span>{" "}
+                  ·{" "}
+                  <span className="font-mono text-[#E0441A]">
+                    {Math.round(previewRun.metrics.p95_pickup_wait_s)}s p95 wait
+                  </span>
+                </>
+              ) : (
+                <>
+                  Real Esri World Imagery over Rohini, Connaught Place, Noida Sec-62, Mayapuri,
+                  Udyog Vihar, and Okhla. Click any 3D extruded hub tower to fly in and inspect
+                  telemetry.
+                </>
+              )}
+            </p>
+            <Link
+              href="/dispatch"
+              className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#E0441A] hover:text-[#EBE8E1] transition"
+            >
+              Full replay scrubber &amp; 7 scenarios <ArrowUpRight className="size-3.5" />
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* Stage 3: Pinned 260svh Self-Drawing Corridor Trajectory (Zero Info Boxes) */}
+      {/* Stage 4: Pinned 240svh Self-Drawing Blueprint Corridor (Zero Info Boxes) */}
       <DrawnCorridorStage />
 
-      {/* Stage 4: Clean Editorial Index Rows (Zero Boxed Cards) */}
-      <section className="mx-auto max-w-[1380px] space-y-6 px-4 py-24 sm:px-8">
+      {/* Stage 5: Clean Editorial Module Index Rows (Zero Boxed Cards) */}
+      <section className="mx-auto max-w-[1400px] space-y-6 px-4 py-24 sm:px-8">
         <ScrollReveal className="space-y-2">
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#64748B]">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#74716B]">
             Platform Modules
           </p>
-          <h2 className="font-display text-[clamp(28px,4vw,46px)] font-semibold leading-[1.04] text-white">
-            Two separate engines, one unified command surface
+          <h2 className="font-display text-[clamp(28px,4vw,46px)] font-bold leading-[1.04] text-[#141413]">
+            Two separate engines, one architectural workbench
           </h2>
         </ScrollReveal>
 
-        <div className="divide-y divide-white/[0.08] border-t border-b border-white/[0.08]">
+        <div className="divide-y divide-[#CFCAC0] border-t border-b border-[#CFCAC0]">
           {MODULE_ROWS.map((row) => (
             <motion.div
               key={row.num}
@@ -183,18 +216,22 @@ export default function OverviewPage() {
               transition={{ type: "spring", stiffness: 380, damping: 30 }}
               className="group grid gap-4 py-8 lg:grid-cols-12 lg:items-baseline"
             >
-              <div className="font-mono text-xs text-[#64748B] lg:col-span-1">{row.num}</div>
+              <div className="font-mono text-xs font-semibold text-[#74716B] lg:col-span-1">
+                {row.num}
+              </div>
               <div className="lg:col-span-4">
-                <h3 className="font-display text-2xl font-semibold text-white group-hover:text-[#60A5FA] transition-colors">
+                <h3 className="font-display text-2xl font-bold text-[#141413] group-hover:text-[#E0441A] transition-colors">
                   {row.title}
                 </h3>
-                <p className={`mt-1.5 font-mono text-[11px] ${row.metaColor}`}>{row.meta}</p>
+                <p className={`mt-1.5 font-mono text-[11px] font-medium ${row.metaColor}`}>
+                  {row.meta}
+                </p>
               </div>
-              <p className="text-sm leading-relaxed text-[#94A3B8] lg:col-span-5">{row.desc}</p>
+              <p className="text-sm leading-relaxed text-[#4A4945] lg:col-span-5">{row.desc}</p>
               <div className="lg:col-span-2 lg:text-right">
                 <Link
                   href={row.href}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-white group-hover:text-[#60A5FA] transition"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#141413] group-hover:text-[#E0441A] transition"
                 >
                   {row.cta}
                   <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -205,8 +242,8 @@ export default function OverviewPage() {
         </div>
       </section>
 
-      {/* Stage 5: WebGL2 Drifting Shader Panel + Edge-to-Edge Measured Giant Wordmark */}
-      <ClosingShaderBand />
+      {/* Stage 6: Matte Carbon Closing Manifest + Edge-to-Edge Measured MARKETFLOW */}
+      <ClosingManifestBand />
     </div>
   );
 }

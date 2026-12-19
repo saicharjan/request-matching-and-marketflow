@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #05070c;
-  --surface: #0b101c;
-  --surface-2: #111827;
-  --surface-hover: #161f33;
-  --border: rgba(255, 255, 255, 0.085);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --ink: #f8fafc;
-  --ink-secondary: #94a3b8;
-  --ink-muted: #64748b;
-  --cobalt: #3b82f6;
-  --cobalt-bright: #60a5fa;
-  --amber: #f59e0b;
-  --emerald: #10b981;
-  --rose: #f43f5e;
+  --bg: #ebe8e1;
+  --surface: #f5f3ee;
+  --surface-2: #e2ded5;
+  --carbon: #141413;
+  --carbon-elevated: #1e1e1c;
+  --border: #cfcac0;
+  --border-strong: #a9a396;
+  --ink: #141413;
+  --ink-secondary: #4a4945;
+  --ink-muted: #74716b;
+  --accent: #e0441a;
+  --accent-hover: #c53611;
+  --signal-ok: #166534;
+  --signal-warn: #b45309;
+  --signal-err: #b91c1c;
 }
 
 @theme inline {
@@ -33,7 +34,7 @@ body {
   font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html.lenis,
@@ -43,142 +44,136 @@ html.lenis body {
 
 .font-display {
   font-family: var(--font-space-grotesk), var(--font-plus-jakarta), sans-serif;
-  letter-spacing: -0.038em;
+  letter-spacing: -0.04em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Architectural Obsidian Panels */
+/* Swiss Architectural Drafting Grid Background (subtle matte texture, zero glow) */
+.mf-drafting-grid {
+  background-image:
+    linear-gradient(to right, rgba(20, 20, 19, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 20, 19, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Structural Matte Chassis Panels */
 .mf-panel {
-  background: linear-gradient(180deg, rgba(16, 23, 39, 0.88) 0%, rgba(11, 16, 28, 0.94) 100%);
+  background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 12px 32px -16px rgba(0, 0, 0, 0.65);
+  border-radius: 6px;
   transition:
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mf-panel-interactive:hover {
-  border-color: var(--border-strong);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 20px 44px -18px rgba(0, 0, 0, 0.8);
+  border-color: var(--carbon);
 }
 
-.mf-obsidian {
-  background: radial-gradient(120% 120% at 15% 10%, #131d33 0%, #090e1a 60%, #05070c 100%);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  color: #f8fafc;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 24px 60px -24px rgba(0, 0, 0, 0.85);
+/* High-Contrast Matte Carbon Band (Map & Closing Manifest) */
+.mf-carbon {
+  background-color: var(--carbon);
+  color: #ebe8e1;
+  border: 1px solid #2b2b28;
+  border-radius: 6px;
 }
 
-/* Pill & Crisp Action Buttons */
+/* Tactile Industrial Buttons */
 .mf-btn-primary {
-  background: #f8fafc;
-  color: #05070c;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background-color: var(--carbon);
+  color: #f5f3ee;
+  border: 1px solid var(--carbon);
   border-radius: 9999px;
   font-weight: 600;
-  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mf-btn-primary:hover:not(:disabled) {
-  background: #3b82f6;
-  border-color: #3b82f6;
+  background-color: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
-  box-shadow: 0 10px 28px -8px rgba(59, 130, 246, 0.55);
   transform: translateY(-1px);
 }
 .mf-btn-primary:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(0) scale(0.985);
 }
 
 .mf-btn-accent {
-  background: #2563eb;
+  background-color: var(--accent);
   color: #ffffff;
-  border: 1px solid rgba(96, 165, 250, 0.35);
+  border: 1px solid var(--accent);
   border-radius: 9999px;
   font-weight: 600;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 8px 24px -8px rgba(37, 99, 235, 0.55);
-  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mf-btn-accent:hover:not(:disabled) {
-  background: #3b82f6;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 12px 32px -8px rgba(59, 130, 246, 0.7);
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
   transform: translateY(-1px);
 }
 .mf-btn-accent:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(0) scale(0.985);
 }
 
 .mf-btn-secondary {
-  background: rgba(255, 255, 255, 0.04);
-  color: #e2e8f0;
+  background-color: var(--surface);
+  color: var(--ink);
   border: 1px solid var(--border-strong);
   border-radius: 9999px;
   font-weight: 500;
-  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mf-btn-secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #ffffff;
+  background-color: var(--carbon);
+  border-color: var(--carbon);
+  color: #f5f3ee;
   transform: translateY(-1px);
 }
 .mf-btn-secondary:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(0) scale(0.985);
 }
 
-/* Dark Inputs & Selects */
+/* Matte Architectural Inputs */
 .mf-input {
-  background: rgba(5, 7, 12, 0.78);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  background-color: #fbfaf7;
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 .mf-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+  border-color: var(--carbon);
+  box-shadow: 0 0 0 2px rgba(20, 20, 19, 0.12);
   outline: none;
 }
 .mf-input::placeholder {
-  color: #64748b;
+  color: #8c8880;
 }
 
-/* Magnetic Pointer-Bloom Button (Scrolltide pattern) */
+/* Magnetic Pointer-Bloom Pill */
 .mf-mag {
   transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0);
   transition:
     transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 220ms ease,
-    color 220ms ease;
+    border-color 200ms ease,
+    color 200ms ease;
 }
 .mf-mag-fill {
   transform: translate(-50%, -50%) scale(0);
-  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mf-mag[data-hover] .mf-mag-fill {
   transform: translate(-50%, -50%) scale(1);
 }
 .mf-mag .mf-arrow-a {
-  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mf-mag .mf-arrow-b {
   transform: translate(-115%, 115%);
-  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .mf-mag[data-hover] .mf-arrow-a {
   transform: translate(115%, -115%);
@@ -187,51 +182,46 @@ html.lenis body {
   transform: translate(0, 0);
 }
 
-/* Precision Range Sliders */
+/* Precision Industrial Hardware Sliders */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  height: 5px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.14);
+  height: 4px;
+  border-radius: 2px;
+  background: #d4cfc5;
   outline: none;
 }
 
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 15px;
-  height: 15px;
-  border-radius: 9999px;
-  background: #3b82f6;
-  border: 2px solid #f8fafc;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--carbon);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--carbon);
   cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 150ms ease;
 }
 
 input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
+  transform: scale(1.18);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* Film grain overlay for WebGL shader bands */
-.mf-grain {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 0);
-  background-size: 3px 3px;
-}
-
-/* MapLibre GL Dark HUD Control Overrides */
+/* MapLibre GL Matte Carbon Control Overrides */
 .maplibregl-ctrl-group {
-  background: rgba(5, 7, 12, 0.85) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  backdrop-filter: blur(10px);
-  border-radius: 12px !important;
+  background: rgba(20, 20, 19, 0.9) !important;
+  border: 1px solid rgba(235, 232, 225, 0.2) !important;
+  border-radius: 4px !important;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: none !important;
 }
 
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-top: 1px solid rgba(235, 232, 225, 0.14) !important;
 }
 
 .maplibregl-ctrl-group button span.maplibregl-ctrl-icon {
@@ -239,13 +229,13 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 .maplibregl-ctrl-attrib.maplibregl-compact {
-  background: rgba(5, 7, 12, 0.72) !important;
-  color: #94a3b8 !important;
+  background: rgba(20, 20, 19, 0.8) !important;
+  color: #cfcac0 !important;
   font-size: 10px !important;
 }
 
 .maplibregl-ctrl-attrib a {
-  color: #60a5fa !important;
+  color: #f5f3ee !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

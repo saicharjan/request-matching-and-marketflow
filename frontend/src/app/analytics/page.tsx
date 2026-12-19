@@ -144,16 +144,16 @@ export default function AnalyticsPage() {
       transition={{ duration: 0.4, ease: EASE }}
       className="space-y-8"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#CFCAC0] pb-6">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-[#94A3B8]">
-            <BarChart3 className="size-3.5 text-[#60A5FA]" strokeWidth={1.75} />
+          <div className="inline-flex items-center gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945]">
+            <BarChart3 className="size-3.5 text-[#E0441A]" strokeWidth={1.75} />
             <span>Public NCR Benchmarks</span>
           </div>
-          <h1 className="mt-3 font-display text-3xl font-semibold text-[#F8FAFC] sm:text-4xl">
+          <h1 className="mt-3 font-display text-3xl font-bold text-[#141413] sm:text-4xl">
             Marketplace Performance Benchmarks
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#94A3B8]">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#4A4945]">
             Aggregate quality, latency, and dispatch efficiency benchmarks across Delhi NCR. Raw customer logs and data exports are restricted to the Admin Console.
           </p>
         </div>
@@ -181,7 +181,7 @@ export default function AnalyticsPage() {
       {error ? (
         <div
           role="alert"
-          className="flex items-center gap-2.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-300"
+          className="flex items-center gap-2.5 rounded-[6px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 px-4 py-3 text-xs font-medium text-[#B91C1C]"
         >
           <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
@@ -190,10 +190,10 @@ export default function AnalyticsPage() {
 
       {loading && !proc ? (
         <section className="space-y-4">
-          <div className="h-5 w-72 rounded-md bg-white/[0.04]" />
+          <div className="h-5 w-72 rounded-[4px] bg-[#E2DED5]" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="mf-panel h-28 bg-white/[0.02]" />
+              <div key={idx} className="mf-panel h-28" />
             ))}
           </div>
         </section>
@@ -205,10 +205,10 @@ export default function AnalyticsPage() {
           className="space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
+            <h2 className="font-display text-lg font-bold text-[#141413]">
               Engine 01 · B2B RFQ Qualification &amp; Supplier Ranking
             </h2>
-            <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-medium text-[#94A3B8]">
+            <span className="rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945]">
               25 Delhi NCR Evaluation Profiles
             </span>
           </div>
@@ -249,16 +249,16 @@ export default function AnalyticsPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
+            <h2 className="font-display text-lg font-bold text-[#141413]">
               Engine 02 · Delhi NCR Dispatch Simulation Runs ({runs.length})
             </h2>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#4A4945]">
               Baseline seed-42 benchmarks plus any simulations run in your current browser session.
             </p>
           </div>
           <Link
             href="/dispatch"
-            className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1.5 text-xs font-medium text-blue-300 transition-colors hover:bg-blue-500/25"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/35 bg-[#E0441A]/10 px-3.5 py-1.5 text-xs font-semibold text-[#E0441A] transition-colors hover:border-[#E0441A] hover:bg-[#E0441A] hover:text-white"
           >
             <span>Run New NCR Scenario</span>
             <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
@@ -266,16 +266,16 @@ export default function AnalyticsPage() {
         </div>
 
         {loading && runs.length === 0 ? (
-          <div className="h-44 rounded-xl border border-white/[0.08] bg-white/[0.02]" />
+          <div className="h-44 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5]/60" />
         ) : runs.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#0B101C]/70 py-10 text-center text-xs text-[#64748B]">
+          <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 py-10 text-center text-xs text-[#74716B]">
             No dispatch simulation benchmarks recorded yet.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-white/[0.08] font-mono text-[11px] text-[#64748B]">
+                <tr className="border-b border-[#CFCAC0] font-mono text-[11px] text-[#74716B]">
                   <th className="py-3 pr-4 font-medium">Run ID</th>
                   <th className="py-3 pr-4 font-medium">Origin</th>
                   <th className="py-3 pr-4 font-medium">NCR Scenario</th>
@@ -287,44 +287,44 @@ export default function AnalyticsPage() {
                   <th className="py-3 font-medium">Fleet Util.</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[#CFCAC0]/75">
                 {runs.map((r) => (
-                  <tr key={r.run_id} className="transition-colors hover:bg-white/[0.03]">
-                    <td className="py-3 pr-4 font-mono font-semibold text-[#60A5FA]">{r.run_id}</td>
+                  <tr key={r.run_id} className="transition-colors hover:bg-[#E2DED5]/55">
+                    <td className="py-3 pr-4 font-mono font-semibold text-[#141413]">{r.run_id}</td>
                     <td className="py-3 pr-4">
                       <span
                         className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
                           r.source === "live"
-                            ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                            : "border-white/[0.08] bg-white/[0.04] text-[#94A3B8]"
+                            ? "border-[#166534]/25 bg-[#166534]/10 text-[#166534]"
+                            : "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]"
                         }`}
                       >
                         {r.source ?? "baseline"}
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-medium text-[#F8FAFC]">{r.scenario_name}</td>
+                    <td className="py-3 pr-4 font-medium text-[#141413]">{r.scenario_name}</td>
                     <td className="py-3 pr-4">
                       <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium capitalize ${
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold capitalize ${
                           r.algorithm === "batched"
-                            ? "border-blue-400/30 bg-blue-500/15 text-blue-300"
-                            : "border-amber-400/30 bg-amber-500/15 text-amber-300"
+                            ? "border-[#141413]/25 bg-[#141413]/10 text-[#141413]"
+                            : "border-[#E0441A]/25 bg-[#E0441A]/10 text-[#E0441A]"
                         }`}
                       >
                         {r.algorithm}
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-mono tabular-nums text-[#94A3B8]">{r.seed}</td>
-                    <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-emerald-300">
+                    <td className="py-3 pr-4 font-mono tabular-nums text-[#74716B]">{r.seed}</td>
+                    <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-[#166534]">
                       {(r.metrics.match_completion_rate * 100).toFixed(1)}%
                     </td>
-                    <td className="py-3 pr-4 font-mono tabular-nums text-[#E2E8F0]">
+                    <td className="py-3 pr-4 font-mono tabular-nums text-[#4A4945]">
                       {r.metrics.avg_pickup_eta_s}s
                     </td>
-                    <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-amber-300">
+                    <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-[#B45309]">
                       {r.metrics.p95_pickup_wait_s}s
                     </td>
-                    <td className="py-3 font-mono tabular-nums text-[#E2E8F0]">
+                    <td className="py-3 font-mono tabular-nums text-[#4A4945]">
                       {(r.metrics.driver_utilisation * 100).toFixed(1)}%
                     </td>
                   </tr>

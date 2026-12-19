@@ -134,15 +134,15 @@ export default function ExperimentsPage() {
       transition={{ duration: 0.4, ease: BAR_EASE }}
       className="space-y-8"
     >
-      <div className="border-b border-white/[0.08] pb-6">
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-[#94A3B8]">
-          <FlaskConical className="size-3.5 text-[#60A5FA]" strokeWidth={1.75} />
+      <div className="border-b border-[#CFCAC0] pb-6">
+        <div className="inline-flex items-center gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945]">
+          <FlaskConical className="size-3.5 text-[#E0441A]" strokeWidth={1.75} />
           <span>Controlled NCR Evaluation</span>
         </div>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-[#F8FAFC] sm:text-4xl">
+        <h1 className="mt-3 font-display text-3xl font-bold text-[#141413] sm:text-4xl">
           Paired-Seed A/B Experiment Lab
         </h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#94A3B8]">
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#4A4945]">
           Evaluate dispatch algorithms across identical Delhi NCR arrival seeds and benchmark NLU accuracy across 25 adversarial buyer profiles.
         </p>
       </div>
@@ -150,7 +150,7 @@ export default function ExperimentsPage() {
       {error ? (
         <div
           role="alert"
-          className="flex items-center gap-2.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-300"
+          className="flex items-center gap-2.5 rounded-[6px] border border-[#B91C1C]/25 bg-[#B91C1C]/10 px-4 py-3 text-xs font-medium text-[#B91C1C]"
         >
           <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
@@ -166,10 +166,10 @@ export default function ExperimentsPage() {
       >
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
+            <h2 className="font-display text-lg font-bold text-[#141413]">
               Delhi NCR Dispatch A/B · Greedy Nearest vs. Batched Bipartite
             </h2>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#4A4945]">
               Both algorithms receive identical request timestamps, pickup coordinates, and fleet positions per seed.
             </p>
           </div>
@@ -190,7 +190,7 @@ export default function ExperimentsPage() {
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor="exp-scenario" className="text-xs font-medium text-[#94A3B8]">
+            <label htmlFor="exp-scenario" className="text-xs font-medium text-[#4A4945]">
               NCR Scenario
             </label>
             <select
@@ -200,14 +200,14 @@ export default function ExperimentsPage() {
               className="mf-input mt-1.5 w-full px-3 py-2.5 text-xs font-medium"
             >
               {scenarios.map((s) => (
-                <option key={s.id} value={s.id} className="bg-[#0B101C] text-[#F8FAFC]">
+                <option key={s.id} value={s.id} className="bg-[#FBFAF7] text-[#141413]">
                   {s.name}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label htmlFor="exp-batch-window" className="text-xs font-medium text-[#94A3B8]">
+            <label htmlFor="exp-batch-window" className="text-xs font-medium text-[#4A4945]">
               Batch Window (sec)
             </label>
             <input
@@ -221,7 +221,7 @@ export default function ExperimentsPage() {
             />
           </div>
           <div>
-            <label htmlFor="exp-num-seeds" className="text-xs font-medium text-[#94A3B8]">
+            <label htmlFor="exp-num-seeds" className="text-xs font-medium text-[#4A4945]">
               Number of Paired Seeds
             </label>
             <input
@@ -238,27 +238,27 @@ export default function ExperimentsPage() {
 
         {loadingInitial && !compareData ? (
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="h-56 rounded-xl border border-white/[0.08] bg-white/[0.02]" />
-            <div className="h-56 rounded-xl border border-white/[0.08] bg-white/[0.02]" />
+            <div className="h-56 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5]/60" />
+            <div className="h-56 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5]/60" />
           </div>
         ) : compareData ? (
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0B101C]/80 p-5">
+              <div className="space-y-4 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-semibold text-[#F8FAFC]">
+                    <h3 className="text-xs font-semibold text-[#141413]">
                       Wait &amp; Travel Time
                     </h3>
-                    <p className="text-[11px] text-[#64748B]">Seconds · lower is better</p>
+                    <p className="font-mono text-[11px] text-[#74716B]">Seconds · lower is better</p>
                   </div>
-                  <div className="flex items-center gap-3.5 text-[11px] font-medium text-[#94A3B8]">
+                  <div className="flex items-center gap-3.5 font-mono text-[11px] font-medium text-[#4A4945]">
                     <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-xs bg-[#F59E0B]" />
+                      <span className="h-2.5 w-2.5 rounded-[2px] bg-[#E0441A]" />
                       Greedy
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-xs bg-[#3B82F6]" />
+                      <span className="h-2.5 w-2.5 rounded-[2px] bg-[#141413]" />
                       Batched
                     </span>
                   </div>
@@ -282,28 +282,28 @@ export default function ExperimentsPage() {
                     return (
                       <div key={`${compareRunKey}-${item.key}`} className="space-y-1.5 text-xs">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-medium text-[#E2E8F0]">{item.label}</span>
-                          <span className="font-mono text-[11px] tabular-nums text-[#64748B]">
-                            <span className="text-amber-300">{nVal.toFixed(0)}s</span>
+                          <span className="font-medium text-[#141413]">{item.label}</span>
+                          <span className="font-mono text-[11px] tabular-nums text-[#74716B]">
+                            <span className="font-semibold text-[#E0441A]">{nVal.toFixed(0)}s</span>
                             {" vs "}
-                            <span className="text-blue-300">{bVal.toFixed(0)}s</span>
+                            <span className="font-semibold text-[#141413]">{bVal.toFixed(0)}s</span>
                           </span>
                         </div>
                         <div className="space-y-1.5">
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#E2DED5]">
                             <motion.div
                               initial={{ width: 0 }}
                               animate={{ width: `${nPct}%` }}
                               transition={{ duration: 0.7, delay: idx * 0.05, ease: BAR_EASE }}
-                              className="h-full rounded-full bg-[#F59E0B]"
+                              className="h-full rounded-[2px] bg-[#E0441A]"
                             />
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#E2DED5]">
                             <motion.div
                               initial={{ width: 0 }}
                               animate={{ width: `${bPct}%` }}
                               transition={{ duration: 0.7, delay: idx * 0.05 + 0.06, ease: BAR_EASE }}
-                              className="h-full rounded-full bg-[#3B82F6]"
+                              className="h-full rounded-[2px] bg-[#141413]"
                             />
                           </div>
                         </div>
@@ -313,17 +313,17 @@ export default function ExperimentsPage() {
                 </div>
               </div>
 
-              <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#0B101C]/80 p-5">
+              <div className="space-y-4 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-semibold text-[#F8FAFC]">
+                    <h3 className="text-xs font-semibold text-[#141413]">
                       Throughput &amp; Reliability
                     </h3>
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="font-mono text-[11px] text-[#74716B]">
                       Percentage · {compareData.seeds.length} paired seeds
                     </p>
                   </div>
-                  <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#94A3B8]">
+                  <span className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#4A4945]">
                     Seeds: {compareData.seeds.join(", ")}
                   </span>
                 </div>
@@ -339,28 +339,28 @@ export default function ExperimentsPage() {
                     return (
                       <div key={`${compareRunKey}-${item.key}`} className="space-y-1.5 text-xs">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-medium text-[#E2E8F0]">{item.label}</span>
-                          <span className="font-mono text-[11px] tabular-nums text-[#64748B]">
-                            <span className="text-amber-300">{nVal.toFixed(1)}%</span>
+                          <span className="font-medium text-[#141413]">{item.label}</span>
+                          <span className="font-mono text-[11px] tabular-nums text-[#74716B]">
+                            <span className="font-semibold text-[#E0441A]">{nVal.toFixed(1)}%</span>
                             {" vs "}
-                            <span className="text-blue-300">{bVal.toFixed(1)}%</span>
+                            <span className="font-semibold text-[#141413]">{bVal.toFixed(1)}%</span>
                           </span>
                         </div>
                         <div className="space-y-1.5">
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#E2DED5]">
                             <motion.div
                               initial={{ width: 0 }}
                               animate={{ width: `${Math.min(100, nVal)}%` }}
                               transition={{ duration: 0.7, delay: idx * 0.05, ease: BAR_EASE }}
-                              className="h-full rounded-full bg-[#F59E0B]"
+                              className="h-full rounded-[2px] bg-[#E0441A]"
                             />
                           </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                          <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#E2DED5]">
                             <motion.div
                               initial={{ width: 0 }}
                               animate={{ width: `${Math.min(100, bVal)}%` }}
                               transition={{ duration: 0.7, delay: idx * 0.05 + 0.06, ease: BAR_EASE }}
-                              className="h-full rounded-full bg-[#3B82F6]"
+                              className="h-full rounded-[2px] bg-[#141413]"
                             />
                           </div>
                         </div>
@@ -374,14 +374,14 @@ export default function ExperimentsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/[0.08] font-mono text-[11px] text-[#64748B]">
+                  <tr className="border-b border-[#CFCAC0] font-mono text-[11px] text-[#74716B]">
                     <th className="py-3 pr-4 font-medium">Metric</th>
                     <th className="py-3 pr-4 font-medium">Greedy Nearest (Mean ± Std)</th>
                     <th className="py-3 pr-4 font-medium">Batched Bipartite (Mean ± Std)</th>
                     <th className="py-3 font-medium">Net Shift (Batched − Greedy)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-[#CFCAC0]/75">
                   {COMPARE_METRICS.map((m) => {
                     const nStat = compareData.nearest_summary[m.key];
                     const bStat = compareData.batched_summary[m.key];
@@ -390,24 +390,24 @@ export default function ExperimentsPage() {
                     const fmt = (v: number) => (isPct ? `${(v * 100).toFixed(1)}%` : `${v.toFixed(1)}s`);
                     const improved = m.lowerIsBetter ? delta < 0 : delta > 0;
                     return (
-                      <tr key={m.key} className="transition-colors hover:bg-white/[0.03]">
-                        <td className="py-3 pr-4 font-medium text-[#F8FAFC]">{m.label}</td>
-                        <td className="py-3 pr-4 font-mono tabular-nums text-amber-300">
+                      <tr key={m.key} className="transition-colors hover:bg-[#E2DED5]/55">
+                        <td className="py-3 pr-4 font-medium text-[#141413]">{m.label}</td>
+                        <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-[#E0441A]">
                           {fmt(nStat.mean)}{" "}
-                          <span className="text-[#64748B]">± {fmt(nStat.std)}</span>
+                          <span className="font-normal text-[#74716B]">± {fmt(nStat.std)}</span>
                         </td>
-                        <td className="py-3 pr-4 font-mono tabular-nums text-blue-300">
+                        <td className="py-3 pr-4 font-mono font-semibold tabular-nums text-[#141413]">
                           {fmt(bStat.mean)}{" "}
-                          <span className="text-[#64748B]">± {fmt(bStat.std)}</span>
+                          <span className="font-normal text-[#74716B]">± {fmt(bStat.std)}</span>
                         </td>
                         <td className="py-3">
                           <span
                             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                               delta === 0
-                                ? "border-white/[0.08] bg-white/[0.04] text-[#94A3B8]"
+                                ? "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]"
                                 : improved
-                                ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                                : "border-rose-500/25 bg-rose-500/10 text-rose-300"
+                                ? "border-[#166534]/25 bg-[#166534]/10 text-[#166534]"
+                                : "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]"
                             }`}
                           >
                             {delta > 0 ? "+" : ""}
@@ -433,10 +433,10 @@ export default function ExperimentsPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#F8FAFC]">
+            <h2 className="font-display text-lg font-bold text-[#141413]">
               Delhi NCR RFQ Extraction &amp; Ranking Regression Suite (25 Profiles)
             </h2>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#4A4945]">
               Tests Hindi, Hinglish, typos, metric-tonne conversions, mid-turn hub reversals, and regional/MOQ no-match diagnostics.
             </p>
           </div>
@@ -454,33 +454,41 @@ export default function ExperimentsPage() {
         {loadingInitial && !evalReport ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="h-20 rounded-xl border border-white/[0.08] bg-white/[0.02]" />
+              <div key={idx} className="h-20 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5]/60" />
             ))}
           </div>
         ) : evalReport ? (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-              <div className="rounded-xl border border-white/[0.08] bg-[#0B101C]/80 p-4">
-                <div className="font-medium text-[#94A3B8]">Slot Extraction Accuracy</div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#34D399]">
+              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                  Slot Extraction Accuracy
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#166534]">
                   <AnimatedNumber value={evalReport.extraction_accuracy * 100} decimals={1} suffix="%" />
                 </div>
               </div>
-              <div className="rounded-xl border border-white/[0.08] bg-[#0B101C]/80 p-4">
-                <div className="font-medium text-[#94A3B8]">Recall@5</div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#34D399]">
+              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                  Recall@5
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#166534]">
                   <AnimatedNumber value={evalReport.recall_at_5 * 100} decimals={1} suffix="%" />
                 </div>
               </div>
-              <div className="rounded-xl border border-white/[0.08] bg-[#0B101C]/80 p-4">
-                <div className="font-medium text-[#94A3B8]">p95 Parse Latency</div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#60A5FA]">
+              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                  p95 Parse Latency
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#141413]">
                   {evalReport.p95_latency_ms} ms
                 </div>
               </div>
-              <div className="rounded-xl border border-white/[0.08] bg-[#0B101C]/80 p-4">
-                <div className="font-medium text-[#94A3B8]">Adversarial Blockers Caught</div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#FBBF24]">
+              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                  Adversarial Blockers Caught
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#E0441A]">
                   {(evalReport.unsuccessful_match_rate * 100).toFixed(0)}%
                 </div>
               </div>
@@ -489,7 +497,7 @@ export default function ExperimentsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/[0.08] font-mono text-[11px] text-[#64748B]">
+                  <tr className="border-b border-[#CFCAC0] font-mono text-[11px] text-[#74716B]">
                     <th className="py-2.5 pr-4 font-medium">Case</th>
                     <th className="py-2.5 pr-4 font-medium">Test Scenario</th>
                     <th className="py-2.5 pr-4 font-medium">Expected</th>
@@ -498,24 +506,24 @@ export default function ExperimentsPage() {
                     <th className="py-2.5 font-medium">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-[#CFCAC0]/75">
                   {evalReport.case_results.map((c) => (
-                    <tr key={c.id} className="transition-colors hover:bg-white/[0.03]">
-                      <td className="py-2.5 pr-4 font-mono font-semibold text-blue-300">{c.id}</td>
-                      <td className="py-2.5 pr-4 font-medium text-[#F8FAFC]">{c.profile}</td>
-                      <td className="py-2.5 pr-4 font-mono text-[#94A3B8]">{c.expected_status}</td>
-                      <td className="py-2.5 pr-4 font-mono text-[#E2E8F0]">{c.actual_status}</td>
-                      <td className="py-2.5 pr-4 font-mono text-[11px] text-[#94A3B8]">
+                    <tr key={c.id} className="transition-colors hover:bg-[#E2DED5]/55">
+                      <td className="py-2.5 pr-4 font-mono font-semibold text-[#E0441A]">{c.id}</td>
+                      <td className="py-2.5 pr-4 font-medium text-[#141413]">{c.profile}</td>
+                      <td className="py-2.5 pr-4 font-mono text-[#74716B]">{c.expected_status}</td>
+                      <td className="py-2.5 pr-4 font-mono text-[#4A4945]">{c.actual_status}</td>
+                      <td className="py-2.5 pr-4 font-mono text-[11px] text-[#4A4945]">
                         {c.matched_ids.length ? c.matched_ids.join(", ") : c.diagnostic || "—"}
                       </td>
                       <td className="py-2.5">
                         {c.recall_hit ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#166534]/25 bg-[#166534]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#166534]">
                             <CheckCircle2 className="size-3" strokeWidth={2} />
                             PASS
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-rose-300">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#B91C1C]/25 bg-[#B91C1C]/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#B91C1C]">
                             <XCircle className="size-3" strokeWidth={2} />
                             MISS
                           </span>

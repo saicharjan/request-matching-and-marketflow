@@ -204,7 +204,7 @@ export function CityZoneMap({
   // Build GeoJSON overlays dynamically from simulation state & currentTimeS
   const geoData = useMemo(() => {
     const zoneById = new Map(zones.map((z) => [z.id, z]));
-    const pickupColor = algorithm === "batched" ? "#38BDF8" : "#FB923C";
+    const pickupColor = algorithm === "batched" ? "#EBE8E1" : "#E0441A";
 
     // 1. Hub catchment polygons + 3D extruded load towers + hub center points
     const hubPolyFeatures: GeoJSON.Feature[] = [];
@@ -214,7 +214,7 @@ export function CityZoneMap({
       const m = metricById.get(z.id);
       const isSpike = spikeZone === z.id;
       const isStressed = m ? m.p95_pickup_wait_s > 600 || m.completion_rate < 0.65 : false;
-      const fillColor = isSpike ? "#F43F5E" : isStressed ? "#F59E0B" : "#10B981";
+      const fillColor = isSpike ? "#E0441A" : isStressed ? "#D97706" : "#16A34A";
       const radiusKm = z.radius_km ?? 3.2;
       const towerHeight = m
         ? Math.min(2800, Math.max(550, Math.round(m.p95_pickup_wait_s * 2.4 + (isSpike ? 600 : 0))))
@@ -559,7 +559,7 @@ export function CityZoneMap({
         paint: {
           "circle-radius": ["get", "radius"],
           "circle-color": ["get", "color"],
-          "circle-stroke-color": "#0B1120",
+          "circle-stroke-color": "#141413",
           "circle-stroke-width": 1.5,
           "circle-opacity": 0.95,
         },
@@ -574,7 +574,7 @@ export function CityZoneMap({
         layout: { visibility: vis.showHubs ? "visible" : "none" },
         paint: {
           "circle-radius": 7,
-          "circle-color": "#0B1120",
+          "circle-color": "#141413",
           "circle-stroke-color": ["get", "fillColor"],
           "circle-stroke-width": 2.5,
         },
@@ -741,23 +741,23 @@ export function CityZoneMap({
   const activeRouteCount = geoData.routes.features.length;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/[0.12] bg-[#05070C] shadow-2xl">
+    <div className="relative overflow-hidden rounded-[6px] border border-[#2B2B28] bg-[#141413]">
       {/* Real Satellite / Vector Interactive Canvas */}
       <div ref={containerRef} className={`w-full ${heightClass}`} />
 
       {/* Top Left: Basemap Switcher + 3D Tilt + Layer Controls */}
       <div className="pointer-events-none absolute left-3 top-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-1.5">
-          <div className="inline-flex items-center rounded-lg border border-white/15 bg-[#0B1120]/85 p-0.5 text-[11px] font-medium text-slate-200 backdrop-blur-md">
+          <div className="inline-flex items-center rounded-[4px] border border-white/15 bg-[#141413]/90 p-0.5 text-[11px] font-medium text-[#CFCAC0] backdrop-blur-md">
             {(["satellite", "dark", "street"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setBasemap(m)}
-                className={`rounded-md px-2.5 py-1 capitalize transition ${
+                className={`rounded-[3px] px-2.5 py-1 capitalize transition ${
                   basemap === m
-                    ? "bg-white text-[#0B1120] font-semibold"
-                    : "text-slate-300 hover:text-white"
+                    ? "bg-[#EBE8E1] text-[#141413] font-semibold"
+                    : "text-[#CFCAC0] hover:text-white"
                 }`}
               >
                 {m}
@@ -767,10 +767,10 @@ export function CityZoneMap({
           <button
             type="button"
             onClick={toggle3D}
-            className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-semibold backdrop-blur-md transition ${
+            className={`rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold backdrop-blur-md transition ${
               is3D
-                ? "border-blue-400/50 bg-blue-600/85 text-white"
-                : "border-white/15 bg-[#0B1120]/85 text-slate-300 hover:text-white"
+                ? "border-[#E0441A] bg-[#E0441A] text-white"
+                : "border-white/15 bg-[#141413]/90 text-[#CFCAC0] hover:text-white"
             }`}
             title="Toggle 3D perspective & hub extrusion"
           >
@@ -778,7 +778,7 @@ export function CityZoneMap({
           </button>
         </div>
 
-        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#0B1120]/85 px-2 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-md">
+        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-[4px] border border-white/15 bg-[#141413]/90 px-2 py-1 text-[11px] font-medium text-[#CFCAC0] backdrop-blur-md">
           <button
             type="button"
             onClick={() => setShowHubs((v) => !v)}
@@ -811,14 +811,14 @@ export function CityZoneMap({
 
       {/* Quick NCR Hub Jump Bar (bottom-center / above attribution) */}
       {zones.length > 0 ? (
-        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-6rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-lg border border-white/15 bg-[#0B1120]/85 p-1 text-[11px] backdrop-blur-md">
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-6rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[4px] border border-white/15 bg-[#141413]/90 p-1 text-[11px] backdrop-blur-md">
           <button
             type="button"
             onClick={() => focusHub(null)}
-            className={`shrink-0 rounded-md px-2 py-1 font-medium transition ${
+            className={`shrink-0 rounded-[3px] px-2 py-1 font-medium transition ${
               selectedZoneId === null
-                ? "bg-white text-[#0B1120]"
-                : "text-slate-300 hover:text-white"
+                ? "bg-[#EBE8E1] text-[#141413] font-semibold"
+                : "text-[#CFCAC0] hover:text-white"
             }`}
           >
             All NCR
@@ -830,15 +830,15 @@ export function CityZoneMap({
                 key={z.id}
                 type="button"
                 onClick={() => focusHub(z)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 font-medium transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-[3px] px-2 py-1 font-medium transition ${
                   selectedZoneId === z.id
-                    ? "bg-white text-[#0B1120]"
-                    : "text-slate-300 hover:text-white"
+                    ? "bg-[#EBE8E1] text-[#141413] font-semibold"
+                    : "text-[#CFCAC0] hover:text-white"
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isSpike ? "bg-rose-400" : "bg-emerald-400"
+                    isSpike ? "bg-[#E0441A]" : "bg-emerald-400"
                   }`}
                 />
                 {z.name}
@@ -857,7 +857,7 @@ export function CityZoneMap({
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: -12, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 360, damping: 28 }}
-            className="pointer-events-auto absolute left-3 top-14 z-10 w-64 rounded-xl border border-white/15 bg-[#0B1120]/92 p-3.5 text-xs text-slate-100 shadow-lg backdrop-blur-md"
+            className="pointer-events-auto absolute left-3 top-14 z-10 w-64 rounded-[6px] border border-white/15 bg-[#141413]/94 p-3.5 text-xs text-[#EBE8E1] backdrop-blur-md"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -906,11 +906,11 @@ export function CityZoneMap({
       </AnimatePresence>
 
       {/* Minimal Floating Legend (top-right under layer pills) */}
-      <div className="pointer-events-none absolute right-3 top-14 z-10 hidden sm:flex flex-col gap-1 rounded-lg border border-white/15 bg-[#0B1120]/82 px-2.5 py-2 text-[10px] font-mono text-slate-200 backdrop-blur-md">
+      <div className="pointer-events-none absolute right-3 top-14 z-10 hidden sm:flex flex-col gap-1 rounded-[4px] border border-white/15 bg-[#141413]/88 px-2.5 py-2 text-[10px] font-mono text-[#EBE8E1] backdrop-blur-md">
         <span className="inline-flex items-center gap-1.5">
           <span
             className="h-0.5 w-3.5 rounded-full"
-            style={{ background: algorithm === "batched" ? "#38BDF8" : "#FB923C" }}
+            style={{ background: algorithm === "batched" ? "#EBE8E1" : "#E0441A" }}
           />
           {algorithm === "batched" ? "Batched pickup" : "Greedy pickup"}
         </span>
