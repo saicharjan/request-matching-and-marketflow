@@ -8,17 +8,21 @@ import {
   Check,
   FastForward,
   Filter,
+  FlaskConical,
   GitCompare,
   Layers,
   Loader2,
   MapPin,
+  PackageCheck,
   Pause,
   Play,
   RotateCcw,
   SlidersHorizontal,
+  X,
   Zap,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { CityZoneMap } from "@/components/CityZoneMap";
 import { InspectorTooltip } from "@/components/InspectorTooltip";
@@ -26,6 +30,12 @@ import { MetricCard } from "@/components/MetricCard";
 import { TiltSurface } from "@/components/TiltSurface";
 import { apiFetch } from "@/lib/api";
 import type { ScenarioConfig, SimulationRunResponse, ZoneInfo } from "@/lib/types";
+import {
+  clearProcurementHandoff,
+  getProcurementHandoff,
+  saveDispatchHandoff,
+  type ProcurementHandoff,
+} from "@/lib/workflow";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -75,6 +85,47 @@ function eventTypeBadgeClass(eventType: string): string {
   }
 }
 
+function clampSeed(raw: number | string): number {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  return Math.max(1, Math.min(99999, Math.trunc(num) || 1));
+}
+
+function clampBatchWindow(raw: number | string): number {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  return Math.max(2, Math.min(30, Math.trunc(num) || 8));
+}
+
+function persistLiveRunSummary(res: SimulationRunResponse): void {
+  if (typeof window === "undefined") return;
+  try {
+    const key = "marketflow_live_runs";
+    const existing: unknown = JSON.parse(sessionStorage.getItem(key) || "[]");
+    const prevRuns = Array.isArray(existing)
+      ? existing.filter(
+          (item) =>
+            typeof item === "object" &&
+            item !== null &&
+            (item as { run_id?: unknown }).run_id !== res.run_id
+        )
+      : [];
+    const next = [
+      {
+        run_id: res.run_id,
+        scenario_name: res.scenario_name,
+        algorithm: res.algorithm,
+        seed: res.seed,
+        incentive_enabled: res.incentive_enabled,
+        source: "live",
+        metrics: res.metrics,
+      },
+      ...prevRuns,
+    ].slice(0, 25);
+    sessionStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export default function DispatchSimulatorPage() {
   const [zones, setZones] = useState<ZoneInfo[]>([]);
   const [scenarios, setScenarios] = useState<ScenarioConfig[]>([]);
@@ -86,22 +137,48 @@ export default function DispatchSimulatorPage() {
   const [incentiveBonus, setIncentiveBonus] = useState(45);
   const [eventFilter, setEventFilter] = useState("ALL");
   const [runData, setRunData] = useState<SimulationRunResponse | null>(null);
+  const [handoff, setHandoff] = useState<ProcurementHandoff | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<1 | 5 | 20>(5);
   const [playbackTimeS, setPlaybackTimeS] = useState<number | null>(null);
+  const appliedInitialHandoffRef = useRef(false);
+  const userModifiedRef = useRef(false);
+
+  useEffect(() => {
+    const syncHandoff = () => {
+      const current = getProcurementHandoff();
+      setHandoff(current);
+      if (
+        current?.recommendedScenario &&
+        !appliedInitialHandoffRef.current &&
+        !userModifiedRef.current
+      ) {
+        appliedInitialHandoffRef.current = true;
+        setScenarioId(current.recommendedScenario);
+      }
+    };
+    const tid = window.setTimeout(syncHandoff, 0);
+    window.addEventListener("marketflow-workflow-changed", syncHandoff);
+    return () => {
+      window.clearTimeout(tid);
+      window.removeEventListener("marketflow-workflow-changed", syncHandoff);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
+    const initialHandoff = getProcurementHandoff();
+    const initialScenarioId = initialHandoff?.recommendedScenario || "demand_spike";
     Promise.all([
       apiFetch<{ zones: ZoneInfo[] }>("/api/v1/simulator/zones"),
       apiFetch<{ scenarios: ScenarioConfig[] }>("/api/v1/simulator/scenarios"),
       apiFetch<SimulationRunResponse>("/api/v1/simulator/run", {
         method: "POST",
         body: JSON.stringify({
-          scenario_id: "demand_spike",
+          scenario_id: initialScenarioId,
           algorithm: "batched",
           seed: 42,
           batch_window_seconds: 8,
@@ -114,10 +191,23 @@ export default function DispatchSimulatorPage() {
         if (!active) return;
         setZones(zRes.zones);
         setScenarios(sRes.scenarios);
+        if (userModifiedRef.current) return;
+        if (initialHandoff?.recommendedScenario) {
+          setScenarioId(initialRun.scenario_id);
+        }
         setRunData(initialRun);
+        saveDispatchHandoff({
+          scenarioId: initialRun.scenario_id,
+          scenarioName: initialRun.scenario_name,
+          batchWindow: initialRun.batch_window_seconds,
+          seed: initialRun.seed,
+          p95ReductionS: initialRun.paired_comparison?.p95_wait_reduction_s,
+          createdAt: new Date().toISOString(),
+        });
+        persistLiveRunSummary(initialRun);
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || userModifiedRef.current) return;
         setError(err instanceof Error ? err.message : "Failed to load simulator metadata.");
       });
     return () => {
@@ -143,42 +233,35 @@ export default function DispatchSimulatorPage() {
   const activeScenario = scenarios.find((s) => s.id === scenarioId);
 
   async function executeRun() {
+    userModifiedRef.current = true;
     setLoading(true);
     setError(null);
     setIsPlaying(false);
+    const safeSeed = clampSeed(seed);
+    const safeBatchWindow = clampBatchWindow(batchWindow);
     try {
       const res = await apiFetch<SimulationRunResponse>("/api/v1/simulator/run", {
         method: "POST",
         body: JSON.stringify({
           scenario_id: scenarioId,
           algorithm,
-          seed,
-          batch_window_seconds: batchWindow,
+          seed: safeSeed,
+          batch_window_seconds: safeBatchWindow,
           incentive_enabled: incentiveEnabled,
           incentive_bonus: incentiveEnabled ? incentiveBonus : 0,
         }),
       });
       setRunData(res);
       setPlaybackTimeS(null);
-      try {
-        const key = "marketflow_live_runs";
-        const existing = JSON.parse(sessionStorage.getItem(key) || "[]");
-        const next = [
-          {
-            run_id: res.run_id,
-            scenario_name: res.scenario_name,
-            algorithm: res.algorithm,
-            seed: res.seed,
-            incentive_enabled: res.incentive_enabled,
-            source: "live",
-            metrics: res.metrics,
-          },
-          ...(Array.isArray(existing) ? existing : []),
-        ].slice(0, 25);
-        sessionStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
+      saveDispatchHandoff({
+        scenarioId: res.scenario_id,
+        scenarioName: res.scenario_name,
+        batchWindow: res.batch_window_seconds,
+        seed: res.seed,
+        p95ReductionS: res.paired_comparison?.p95_wait_reduction_s,
+        createdAt: new Date().toISOString(),
+      });
+      persistLiveRunSummary(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Simulation failed.");
     } finally {
@@ -193,6 +276,32 @@ export default function DispatchSimulatorPage() {
   });
 
   const cmp = runData?.paired_comparison;
+
+  const handoffZoneLabel = handoff
+    ? (() => {
+        const matchedZone = zones.find((z) => z.id === handoff.zoneId);
+        return matchedZone ? `${handoff.zoneId} · ${matchedZone.name}` : `${handoff.zoneId} · ${handoff.city}`;
+      })()
+    : null;
+
+  function handleClearHandoff() {
+    clearProcurementHandoff();
+    setHandoff(null);
+  }
+
+  function handleExperimentsHandoff() {
+    saveDispatchHandoff({
+      scenarioId,
+      scenarioName: activeScenario?.name ?? runData?.scenario_name ?? scenarioId,
+      batchWindow,
+      seed,
+      p95ReductionS:
+        runData?.scenario_id === scenarioId && runData?.seed === seed
+          ? runData.paired_comparison?.p95_wait_reduction_s
+          : undefined,
+      createdAt: new Date().toISOString(),
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -228,6 +337,65 @@ export default function DispatchSimulatorPage() {
           </motion.button>
         </InspectorTooltip>
       </div>
+
+      <AnimatePresence>
+        {handoff ? (
+          <motion.div
+            key="procurement-handoff-banner"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: EASE_OUT }}
+            role="status"
+            className="mf-panel flex flex-wrap items-center justify-between gap-4 border-l-[3px] border-l-[#E0441A] px-4 py-3.5"
+          >
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#E0441A]/30 bg-[#E0441A]/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#E0441A]">
+                <PackageCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Active RFQ Handoff from Module 1</span>
+              </span>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#4A4945]">
+                <span>
+                  <strong className="font-semibold text-[#141413]">{handoff.supplierName}</strong>
+                </span>
+                <span className="text-[#CFCAC0]" aria-hidden="true">
+                  |
+                </span>
+                <span className="font-mono text-[11.5px] text-[#141413]">
+                  {handoff.productName}
+                  {typeof handoff.quantity === "number" && Number.isFinite(handoff.quantity)
+                    ? ` · ${handoff.quantity.toLocaleString()} ${handoff.unit ?? ""}`.trimEnd()
+                    : ""}
+                </span>
+                <span className="text-[#CFCAC0]" aria-hidden="true">
+                  |
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono text-[11.5px] font-medium text-[#166534]">
+                  <MapPin size={12} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{handoffZoneLabel}</span>
+                </span>
+              </div>
+            </div>
+
+            <InspectorTooltip
+              title="Clear Active RFQ Handoff"
+              description="Removes the handed-off supplier and cargo context from session workflow storage while keeping your current simulator configuration intact."
+              meta="Clear Session Handoff"
+            >
+              <button
+                type="button"
+                onClick={handleClearHandoff}
+                aria-label="Clear active RFQ handoff"
+                className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#EBE8E1] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F5F3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+              >
+                <X size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+            </InspectorTooltip>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <AnimatePresence>
         {error ? (
@@ -268,6 +436,7 @@ export default function DispatchSimulatorPage() {
                 id="ncr-scenario"
                 value={scenarioId}
                 onChange={(e) => {
+                  userModifiedRef.current = true;
                   const next = e.target.value;
                   setScenarioId(next);
                   const found = scenarios.find((s) => s.id === next);
@@ -320,7 +489,10 @@ export default function DispatchSimulatorPage() {
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   aria-pressed={algorithm === "nearest"}
-                  onClick={() => setAlgorithm("nearest")}
+                  onClick={() => {
+                    userModifiedRef.current = true;
+                    setAlgorithm("nearest");
+                  }}
                   className={`inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
                     algorithm === "nearest"
                       ? "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]"
@@ -342,7 +514,10 @@ export default function DispatchSimulatorPage() {
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   aria-pressed={algorithm === "batched"}
-                  onClick={() => setAlgorithm("batched")}
+                  onClick={() => {
+                    userModifiedRef.current = true;
+                    setAlgorithm("batched");
+                  }}
                   className={`inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
                     algorithm === "batched"
                       ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
@@ -387,7 +562,10 @@ export default function DispatchSimulatorPage() {
                       max="30"
                       step="1"
                       value={batchWindow}
-                      onChange={(e) => setBatchWindow(parseInt(e.target.value, 10))}
+                      onChange={(e) => {
+                        userModifiedRef.current = true;
+                        setBatchWindow(clampBatchWindow(e.target.value));
+                      }}
                       className="w-full"
                     />
                   </div>
@@ -413,7 +591,10 @@ export default function DispatchSimulatorPage() {
                   min="1"
                   max="99999"
                   value={seed}
-                  onChange={(e) => setSeed(parseInt(e.target.value, 10) || 42)}
+                  onChange={(e) => {
+                    userModifiedRef.current = true;
+                    setSeed(clampSeed(e.target.value));
+                  }}
                   className="mf-input w-full px-3 py-2 font-mono text-xs tabular-nums"
                 />
               </InspectorTooltip>
@@ -431,7 +612,10 @@ export default function DispatchSimulatorPage() {
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   aria-pressed={incentiveEnabled}
-                  onClick={() => setIncentiveEnabled((v) => !v)}
+                  onClick={() => {
+                    userModifiedRef.current = true;
+                    setIncentiveEnabled((v) => !v);
+                  }}
                   className={`inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
                     incentiveEnabled
                       ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
@@ -476,7 +660,12 @@ export default function DispatchSimulatorPage() {
                       max="150"
                       step="5"
                       value={incentiveBonus}
-                      onChange={(e) => setIncentiveBonus(parseInt(e.target.value, 10))}
+                      onChange={(e) => {
+                        userModifiedRef.current = true;
+                        setIncentiveBonus(
+                          Math.max(10, Math.min(150, Math.trunc(Number(e.target.value)) || 45))
+                        );
+                      }}
                       className="w-full"
                     />
                   </div>
@@ -642,6 +831,122 @@ export default function DispatchSimulatorPage() {
         </div>
       </div>
 
+      {runData && cmp ? (
+        <TiltSurface maxTilt={1.6} className="rounded-[6px]">
+          <div
+            className={`mf-panel border-l-[3px] p-5 ${
+              cmp.p95_wait_reduction_s >= 0
+                ? "border-l-[#166534]"
+                : "border-l-[#E0441A]"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="max-w-3xl space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 font-mono text-xs text-[#74716B]">
+                  <GitCompare size={14} strokeWidth={1.75} className="text-[#E0441A]" />
+                  <span>Identical-Seed Counterfactual · Seed #{runData.seed}</span>
+                </div>
+                <p className="text-sm leading-relaxed text-[#4A4945]">
+                  {cmp.p95_wait_reduction_s > 0 ? (
+                    <>
+                      <strong className="font-semibold text-[#141413]">
+                        Batched Bipartite Matching
+                      </strong>{" "}
+                      beat{" "}
+                      <strong className="font-semibold text-[#141413]">Greedy Nearest</strong> on
+                      this exact Delhi NCR stream—cutting{" "}
+                      <span className="font-mono font-semibold text-[#166534]">
+                        p95 tail wait by {cmp.p95_wait_reduction_s}s
+                      </span>{" "}
+                      <span className="font-mono text-[#141413]">
+                        ({cmp.nearest.p95_pickup_wait_s}s
+                        <ArrowRight
+                          size={13}
+                          strokeWidth={1.75}
+                          className="mx-1 -mt-0.5 inline text-[#74716B]"
+                        />
+                        {cmp.batched.p95_pickup_wait_s}s)
+                      </span>
+                      , saving{" "}
+                      <span className="font-mono font-semibold text-[#E0441A]">
+                        {cmp.avg_eta_reduction_s}s
+                      </span>{" "}
+                      mean pickup travel, and shifting completion by{" "}
+                      <span className="font-mono font-semibold text-[#166534]">
+                        {cmp.completion_gain_pp >= 0 ? "+" : ""}
+                        {cmp.completion_gain_pp} pp
+                      </span>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Under low contention on seed #{runData.seed},{" "}
+                      <strong className="font-semibold text-[#141413]">Greedy Nearest</strong>{" "}
+                      kept p95 wait at{" "}
+                      <span className="font-mono font-semibold text-[#B45309]">
+                        {cmp.nearest.p95_pickup_wait_s}s
+                      </span>{" "}
+                      vs.{" "}
+                      <span className="font-mono font-semibold text-[#141413]">
+                        {cmp.batched.p95_pickup_wait_s}s
+                      </span>
+                      .
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div className="flex gap-3 font-mono text-xs">
+                <div className="rounded-[4px] border border-[#E0441A]/25 bg-[#E0441A]/10 px-3.5 py-2.5">
+                  <div className="text-[11px] font-medium text-[#E0441A]">Greedy p95</div>
+                  <div className="mt-0.5 text-base font-semibold tabular-nums text-[#141413]">
+                    {cmp.nearest.p95_pickup_wait_s}s
+                  </div>
+                </div>
+                <div className="rounded-[4px] border border-[#166534]/25 bg-[#166534]/10 px-3.5 py-2.5">
+                  <div className="text-[11px] font-medium text-[#166534]">Batched p95</div>
+                  <div className="mt-0.5 text-base font-semibold tabular-nums text-[#141413]">
+                    {cmp.batched.p95_pickup_wait_s}s
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </TiltSurface>
+      ) : null}
+
+      <div className="mf-panel flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div className="space-y-0.5">
+          <div className="font-mono text-[11px] font-medium text-[#74716B]">
+            Module 2 → Module 3 · Multi-Seed Validation
+          </div>
+          <p className="text-xs text-[#4A4945]">
+            Carry <strong className="font-semibold text-[#141413]">{activeScenario?.name ?? runData?.scenario_name ?? scenarioId}</strong>{" "}
+            <span className="font-mono text-[#141413]">(Batch {batchWindow}s · Seed #{seed})</span> into paired-seed A/B stress testing.
+          </p>
+        </div>
+
+        <InspectorTooltip
+          title="Stress-Test This Scenario in A/B Lab"
+          description="Transfers your active NCR scenario, batch window, and seed directly into Module 3 A/B Lab to validate Greedy Nearest vs. Batched Bipartite across multiple paired seeds."
+          meta={`Module 2 → Module 3 · ${scenarioId} · Seed #${seed}`}
+        >
+          <Link
+            href="/experiments"
+            onClick={handleExperimentsHandoff}
+            className="group mf-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+          >
+            <FlaskConical
+              size={14}
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className="text-[#E0441A] transition-colors group-hover:text-white"
+            />
+            <span>Stress-Test This Scenario in A/B Lab →</span>
+          </Link>
+        </InspectorTooltip>
+      </div>
+
       {runData ? (
         <motion.div
           key={runData.run_id}
@@ -650,90 +955,6 @@ export default function DispatchSimulatorPage() {
           transition={{ duration: 0.32, ease: EASE_OUT }}
           className="space-y-6"
         >
-          {cmp ? (
-            <TiltSurface maxTilt={1.6} className="rounded-[6px]">
-              <div
-                className={`mf-panel border-l-[3px] p-5 ${
-                  cmp.p95_wait_reduction_s >= 0
-                    ? "border-l-[#166534]"
-                    : "border-l-[#E0441A]"
-                }`}
-              >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="max-w-3xl space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 font-mono text-xs text-[#74716B]">
-                    <GitCompare size={14} strokeWidth={1.75} className="text-[#E0441A]" />
-                    <span>Identical-Seed Counterfactual · Seed #{runData.seed}</span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-[#4A4945]">
-                    {cmp.p95_wait_reduction_s > 0 ? (
-                      <>
-                        <strong className="font-semibold text-[#141413]">
-                          Batched Bipartite Matching
-                        </strong>{" "}
-                        beat{" "}
-                        <strong className="font-semibold text-[#141413]">Greedy Nearest</strong> on
-                        this exact Delhi NCR stream—cutting{" "}
-                        <span className="font-mono font-semibold text-[#166534]">
-                          p95 tail wait by {cmp.p95_wait_reduction_s}s
-                        </span>{" "}
-                        <span className="font-mono text-[#141413]">
-                          ({cmp.nearest.p95_pickup_wait_s}s
-                          <ArrowRight
-                            size={13}
-                            strokeWidth={1.75}
-                            className="mx-1 -mt-0.5 inline text-[#74716B]"
-                          />
-                          {cmp.batched.p95_pickup_wait_s}s)
-                        </span>
-                        , saving{" "}
-                        <span className="font-mono font-semibold text-[#E0441A]">
-                          {cmp.avg_eta_reduction_s}s
-                        </span>{" "}
-                        mean pickup travel, and shifting completion by{" "}
-                        <span className="font-mono font-semibold text-[#166534]">
-                          {cmp.completion_gain_pp >= 0 ? "+" : ""}
-                          {cmp.completion_gain_pp} pp
-                        </span>
-                        .
-                      </>
-                    ) : (
-                      <>
-                        Under low contention on seed #{runData.seed},{" "}
-                        <strong className="font-semibold text-[#141413]">Greedy Nearest</strong>{" "}
-                        kept p95 wait at{" "}
-                        <span className="font-mono font-semibold text-[#B45309]">
-                          {cmp.nearest.p95_pickup_wait_s}s
-                        </span>{" "}
-                        vs.{" "}
-                        <span className="font-mono font-semibold text-[#141413]">
-                          {cmp.batched.p95_pickup_wait_s}s
-                        </span>
-                        .
-                      </>
-                    )}
-                  </p>
-                </div>
-
-                <div className="flex gap-3 font-mono text-xs">
-                  <div className="rounded-[4px] border border-[#E0441A]/25 bg-[#E0441A]/10 px-3.5 py-2.5">
-                    <div className="text-[11px] font-medium text-[#E0441A]">Greedy p95</div>
-                    <div className="mt-0.5 text-base font-semibold tabular-nums text-[#141413]">
-                      {cmp.nearest.p95_pickup_wait_s}s
-                    </div>
-                  </div>
-                  <div className="rounded-[4px] border border-[#166534]/25 bg-[#166534]/10 px-3.5 py-2.5">
-                    <div className="text-[11px] font-medium text-[#166534]">Batched p95</div>
-                    <div className="mt-0.5 text-base font-semibold tabular-nums text-[#141413]">
-                      {cmp.batched.p95_pickup_wait_s}s
-                    </div>
-                  </div>
-                </div>
-              </div>
-              </div>
-            </TiltSurface>
-          ) : null}
-
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <MetricCard
               label="Order Completion"

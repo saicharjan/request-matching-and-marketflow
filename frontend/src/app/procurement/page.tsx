@@ -18,7 +18,9 @@ import {
   Search,
   Send,
   SlidersHorizontal,
+  Truck,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { InspectorTooltip } from "@/components/InspectorTooltip";
@@ -26,7 +28,8 @@ import { TiltSurface } from "@/components/TiltSurface";
 import { apiFetch } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
 import { getVisitorId } from "@/lib/telemetry";
-import type { CatalogSupplier, MatchResponse } from "@/lib/types";
+import type { CatalogSupplier, MatchResponse, SupplierMatch } from "@/lib/types";
+import { mapCityToNcrZone, saveProcurementHandoff } from "@/lib/workflow";
 
 const PRESET_PROMPTS = [
   {
@@ -172,6 +175,7 @@ function stockBadgeClass(availability: string): string {
 }
 
 export default function ProcurementPage() {
+  const router = useRouter();
   const [input, setInput] = useState("Need 500 kg food-grade PP granules in Noida");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -237,6 +241,24 @@ export default function ProcurementPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Feedback error");
     }
+  }
+
+  function handleDispatchPickup(supplier: SupplierMatch) {
+    if (!result) return;
+    const city = supplier.city || result.extracted.city || "Delhi";
+    const { zoneId, scenarioId } = mapCityToNcrZone(city);
+    saveProcurementHandoff({
+      supplierId: supplier.id,
+      supplierName: supplier.name,
+      productName: result.extracted.product_name || supplier.product_name || "Industrial Cargo",
+      quantity: result.extracted.quantity ?? null,
+      unit: result.extracted.unit ?? null,
+      city: supplier.city || "Delhi NCR",
+      zoneId,
+      recommendedScenario: scenarioId,
+      createdAt: new Date().toISOString(),
+    });
+    router.push("/dispatch");
   }
 
   function resetConversation() {
@@ -841,6 +863,9 @@ export default function ProcurementPage() {
                       {result.matches.map((m, idx) => {
                         const showBreakdown = expandedBreakdownId === m.id;
                         const currentFeedback = feedbackLog[m.id];
+                        const handoffTarget = mapCityToNcrZone(
+                          m.city || result.extracted.city || "Delhi"
+                        );
                         return (
                           <motion.article
                             key={m.id}
@@ -1036,19 +1061,42 @@ export default function ProcurementPage() {
                                 })}
                               </div>
 
-                              <AnimatePresence>
-                                {currentFeedback ? (
-                                  <motion.span
-                                    initial={{ opacity: 0, x: 6 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: 6 }}
-                                    className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#166534]"
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <AnimatePresence>
+                                  {currentFeedback ? (
+                                    <motion.span
+                                      initial={{ opacity: 0, x: 6 }}
+                                      animate={{ opacity: 1, x: 0 }}
+                                      exit={{ opacity: 0, x: 6 }}
+                                      className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#166534]"
+                                    >
+                                      <CheckCircle2 size={15} strokeWidth={1.75} />
+                                      <span>Saved ({currentFeedback})</span>
+                                    </motion.span>
+                                  ) : null}
+                                </AnimatePresence>
+
+                                <InspectorTooltip
+                                  title="Dispatch Pickup in NCR Sim"
+                                  description={`Hands off ${m.name} (${m.city || "Delhi NCR"}) and your extracted RFQ cargo specs directly to Module 2 Dispatch Simulator, auto-selecting the ${handoffTarget.scenarioId.replace(/_/g, " ")} corridor scenario.`}
+                                  meta={`Module 1 → Module 2 · Hub ${handoffTarget.zoneId}`}
+                                >
+                                  <motion.button
+                                    type="button"
+                                    whileTap={{ scale: 0.97 }}
+                                    onClick={() => handleDispatchPickup(m)}
+                                    className="group mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
                                   >
-                                    <CheckCircle2 size={15} strokeWidth={1.75} />
-                                    <span>Saved ({currentFeedback})</span>
-                                  </motion.span>
-                                ) : null}
-                              </AnimatePresence>
+                                    <Truck
+                                      size={14}
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                      className="text-[#E0441A] transition-colors group-hover:text-white"
+                                    />
+                                    <span>Dispatch Pickup in NCR Sim →</span>
+                                  </motion.button>
+                                </InspectorTooltip>
+                              </div>
                             </div>
                           </motion.article>
                         );

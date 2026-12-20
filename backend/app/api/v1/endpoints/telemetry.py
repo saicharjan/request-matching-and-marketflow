@@ -7,9 +7,10 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from app.shared.security import ADMIN_LOGIN_LIMITER, client_ip_from_request
 from app.shared.store import STORE, supabase_ping
 
 
@@ -64,14 +65,12 @@ def _issue_admin_token(ttl_seconds: int = 43200) -> tuple[str, int]:
 
 
 def _verify_admin_credentials(
+    request: Request,
     authorization: str | None,
     x_admin_key: str | None,
 ) -> str:
-    """Validate either Bearer admin_token or x-admin-key header; returns raw expected admin key for DB RPC."""
+    """Validate Bearer admin_token or brute-force-protected x-admin-key header."""
     expected_key = _expected_admin_key()
-
-    if x_admin_key and hmac.compare_digest(x_admin_key.strip(), expected_key):
-        return expected_key
 
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization[7:].strip()
@@ -86,6 +85,20 @@ def _verify_admin_credentials(
                         return expected_key
                 except (ValueError, TypeError, json.JSONDecodeError):
                     pass
+
+    if x_admin_key is not None:
+        ip = client_ip_from_request(request)
+        blocked, retry_after = ADMIN_LOGIN_LIMITER.is_blocked(ip)
+        if blocked:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed admin authentication attempts. Retry in {retry_after}s.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        if hmac.compare_digest(x_admin_key.strip(), expected_key):
+            ADMIN_LOGIN_LIMITER.clear(ip)
+            return expected_key
+        ADMIN_LOGIN_LIMITER.record_failure(ip)
 
     raise HTTPException(status_code=401, detail="Admin authentication required.")
 
@@ -116,10 +129,22 @@ def telemetry_status():
 
 
 @router.post("/admin/login")
-def admin_login(body: AdminLoginRequest):
+def admin_login(body: AdminLoginRequest, request: Request):
+    ip = client_ip_from_request(request)
+    blocked, retry_after = ADMIN_LOGIN_LIMITER.is_blocked(ip)
+    if blocked:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed admin login attempts. Retry in {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     expected_key = _expected_admin_key()
     if not hmac.compare_digest(body.admin_key.strip(), expected_key):
+        ADMIN_LOGIN_LIMITER.record_failure(ip)
         raise HTTPException(status_code=401, detail="Invalid admin credentials.")
+
+    ADMIN_LOGIN_LIMITER.clear(ip)
     token, exp = _issue_admin_token()
     return {
         "authenticated": True,
@@ -130,10 +155,11 @@ def admin_login(body: AdminLoginRequest):
 
 @router.get("/admin/session")
 def admin_session(
+    request: Request,
     authorization: str | None = Header(default=None),
     x_admin_key: str | None = Header(default=None),
 ):
-    _verify_admin_credentials(authorization, x_admin_key)
+    _verify_admin_credentials(request, authorization, x_admin_key)
     supabase = supabase_ping()
     if supabase["configured"]:
         mode = "supabase_central" if supabase["reachable"] else "supabase_configured_but_unreachable"
@@ -155,10 +181,11 @@ def admin_session(
 
 @router.get("/export")
 def export_telemetry(
+    request: Request,
     authorization: str | None = Header(default=None),
     x_admin_key: str | None = Header(default=None),
 ):
-    verified_key = _verify_admin_credentials(authorization, x_admin_key)
+    verified_key = _verify_admin_credentials(request, authorization, x_admin_key)
     snap = STORE.export_snapshot(admin_key=verified_key)
     snap["supabase"] = supabase_ping()
     return snap

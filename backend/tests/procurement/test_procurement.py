@@ -202,3 +202,57 @@ def test_admin_login_and_rbac_protected_telemetry_export(monkeypatch):
     monkeypatch.delenv("MARKETFLOW_ADMIN_KEY")
     monkeypatch.setenv("VERCEL", "1")
     assert client.get("/api/v1/telemetry/export").status_code == 503
+
+
+def test_security_headers_payload_guard_and_admin_bruteforce_lockout(monkeypatch):
+    from app.shared.security import ADMIN_LOGIN_LIMITER, API_RATE_LIMITER
+
+    ADMIN_LOGIN_LIMITER.reset_all()
+    API_RATE_LIMITER.reset_all()
+    monkeypatch.setenv("MARKETFLOW_ADMIN_KEY", "hardened-secret-key")
+
+    # 1. OWASP security headers present on API responses + no-store on telemetry
+    st = client.get("/api/v1/telemetry/status")
+    assert st.status_code == 200
+    assert st.headers.get("x-content-type-options") == "nosniff"
+    assert st.headers.get("x-frame-options") == "DENY"
+    assert "no-store" in (st.headers.get("cache-control") or "")
+
+    # 2. Oversized payload (> 64 KB) rejected with 413
+    oversized = {"text": "A" * 70_000}
+    big_res = client.post("/api/v1/procurement/match", json=oversized)
+    assert big_res.status_code == 413
+
+    # 3. Brute-force admin login triggers 429 lockout after 5 bad tries
+    for _ in range(5):
+        r = client.post("/api/v1/telemetry/admin/login", json={"admin_key": "bad-attempt"})
+        assert r.status_code == 401
+    locked = client.post("/api/v1/telemetry/admin/login", json={"admin_key": "hardened-secret-key"})
+    assert locked.status_code == 429
+    assert "retry-after" in {k.lower() for k in locked.headers.keys()}
+
+    # 3b. Rotating forged X-Forwarded-For MUST NOT bypass local lockout
+    forged = client.post(
+        "/api/v1/telemetry/admin/login",
+        json={"admin_key": "hardened-secret-key"},
+        headers={"X-Forwarded-For": "203.0.113.99"},
+    )
+    assert forged.status_code == 429
+
+    # 3c. Raw x-admin-key on /admin/session MUST also enforce lockout (prevents brute-force bypass)
+    ADMIN_LOGIN_LIMITER.reset_all()
+    for i in range(5):
+        r = client.get("/api/v1/telemetry/admin/session", headers={"x-admin-key": f"guess-{i}"})
+        assert r.status_code == 401
+    blocked_header = client.get(
+        "/api/v1/telemetry/admin/session", headers={"x-admin-key": "hardened-secret-key"}
+    )
+    assert blocked_header.status_code == 429
+
+    # 3d. FastAPI emits strict API CSP header directly
+    h = client.get("/health")
+    assert h.status_code == 200
+    assert h.json()["version"] == "0.3.0"
+    assert "default-src 'none'" in h.headers.get("content-security-policy", "")
+
+    ADMIN_LOGIN_LIMITER.reset_all()

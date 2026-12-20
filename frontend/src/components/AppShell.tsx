@@ -1,10 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Info, Lock, LockOpen } from "lucide-react";
+import { Info, Lock, LockOpen, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { ConnectedJourneyBar } from "@/components/ConnectedJourneyBar";
 import {
   HoverGuideProvider,
   InspectorTooltip,
@@ -264,6 +265,8 @@ function ShellInner({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
+      <ConnectedJourneyBar />
+
       <main
         className={
           isLanding
@@ -282,15 +285,28 @@ function ShellInner({ children }: { children: ReactNode }) {
               <span>·</span>
               <span>Delhi NCR Industrial Procurement &amp; Dispatch Allocation Platform</span>
             </div>
-            <div className="flex items-center gap-4 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center gap-4 font-mono text-[11px]">
+              <InspectorTooltip
+                title="Active OWASP Cybersecurity Hardening"
+                description="Protected with strict Content-Security-Policy, HSTS, X-Frame-Options DENY, 64 KB payload guard, sliding-window 429 rate limiting, and HMAC-SHA256 Admin RBAC."
+                meta="Click to inspect live security status"
+              >
+                <Link
+                  href="/backend-test"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#166534]/35 bg-[#166534]/10 px-2.5 py-0.5 font-semibold text-[#166534] transition hover:bg-[#166534] hover:text-white"
+                >
+                  <ShieldCheck className="size-3" />
+                  <span>CSP · HSTS · Rate-Limited</span>
+                </Link>
+              </InspectorTooltip>
               <span>Synthetic NCR catalog &amp; calibrated Haversine corridor ETAs</span>
               <InspectorTooltip
                 title="Live FastAPI Diagnostics"
-                description="Ping the serverless Python FastAPI backend live and verify response latency and active runtime version."
+                description="Ping the serverless Python FastAPI backend live and verify response latency, active runtime version, and security controls."
                 meta="GET /health"
               >
                 <Link href="/backend-test" className="font-semibold text-[#E0441A] hover:underline">
-                  API Status
+                  API &amp; Security Status
                 </Link>
               </InspectorTooltip>
             </div>

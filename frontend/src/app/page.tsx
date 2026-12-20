@@ -9,10 +9,10 @@ import { CityZoneMap } from "@/components/CityZoneMap";
 import { ClosingManifestBand } from "@/components/ClosingManifestBand";
 import { DrawnCorridorStage } from "@/components/DrawnCorridorStage";
 import { InspectorTooltip } from "@/components/InspectorTooltip";
+import { MarketFlowCinemaStage } from "@/components/MarketFlowCinemaStage";
 import { ScrollReveal } from "@/components/MotionPrimitives";
 import { NcrCorridorReel } from "@/components/NcrCorridorReel";
 import { NcrDiorama3D } from "@/components/NcrDiorama3D";
-import { NcrEditorialHero } from "@/components/NcrEditorialHero";
 import { apiFetch } from "@/lib/api";
 import type { SimulationRunResponse, ZoneInfo } from "@/lib/types";
 
@@ -84,8 +84,8 @@ export default function OverviewPage() {
 
   return (
     <div className="bg-[#EBE8E1] text-[#141413]">
-      {/* Stage 1: Pinned 185svh Hasselblad Editorial Hero + Scroll Zoom & Hairline Trajectory */}
-      <NcrEditorialHero />
+      {/* Stage 1: Pinned 500svh 4-Act Scroll-Driven 3D Logistics Cinema (Reach-Stacker -> Horizon Split Semi-Truck -> 90° Vertical Expressway -> Rippling Water Carrier) */}
+      <MarketFlowCinemaStage />
 
       {/* Stage 2: KeyShot Daylight 3D PBR Architectural Scale Maquette of Delhi NCR */}
       <section

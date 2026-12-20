@@ -3,19 +3,24 @@
 import { motion } from "framer-motion";
 import {
   AlertCircle,
+  BarChart3,
   CheckCircle2,
   FlaskConical,
   Loader2,
   Play,
   RefreshCw,
+  Truck,
+  X,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { InspectorTooltip } from "@/components/InspectorTooltip";
 import { TiltSurface } from "@/components/TiltSurface";
 import { apiFetch } from "@/lib/api";
 import type { ExperimentCompareResponse, ScenarioConfig } from "@/lib/types";
+import { clearDispatchHandoff, getDispatchHandoff, type DispatchHandoff } from "@/lib/workflow";
 
 type EvalReport = {
   cases_evaluated: number;
@@ -48,23 +53,73 @@ const COMPARE_METRICS: { key: string; label: string; unit: string; lowerIsBetter
 
 const BAR_EASE = [0.22, 1, 0.36, 1] as const;
 
+function clampBatchWindow(raw: number | string): number {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  return Math.max(2, Math.min(30, Math.trunc(num) || 8));
+}
+
+function clampBaseSeed(raw: number | string): number {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  return Math.max(1, Math.min(99999, Math.trunc(num) || 42));
+}
+
 export default function ExperimentsPage() {
   const [scenarios, setScenarios] = useState<ScenarioConfig[]>([]);
   const [scenarioId, setScenarioId] = useState("demand_spike");
   const [batchWindow, setBatchWindow] = useState(8);
+  const [baseSeed, setBaseSeed] = useState(42);
   const [numSeeds, setNumSeeds] = useState(5);
+  const [dispatchHandoff, setDispatchHandoff] = useState<DispatchHandoff | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [compareData, setCompareData] = useState<ExperimentCompareResponse | null>(null);
   const [evalReport, setEvalReport] = useState<EvalReport | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [loadingSim, setLoadingSim] = useState(false);
   const [loadingEval, setLoadingEval] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const appliedInitialDispatchRef = useRef(false);
+  const userModifiedRef = useRef(false);
+
+  useEffect(() => {
+    const syncDispatch = () => {
+      const current = getDispatchHandoff();
+      setDispatchHandoff(current);
+      if (current && !appliedInitialDispatchRef.current && !userModifiedRef.current) {
+        appliedInitialDispatchRef.current = true;
+        setScenarioId(current.scenarioId);
+        setBatchWindow(clampBatchWindow(current.batchWindow));
+        setBaseSeed(clampBaseSeed(current.seed));
+      }
+    };
+    const tid = window.setTimeout(syncDispatch, 0);
+    window.addEventListener("marketflow-workflow-changed", syncDispatch);
+    return () => {
+      window.clearTimeout(tid);
+      window.removeEventListener("marketflow-workflow-changed", syncDispatch);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
+    const savedDispatch = getDispatchHandoff();
+    const clampedSavedSeed = savedDispatch ? clampBaseSeed(savedDispatch.seed) : 42;
+    const clampedSavedBatch = savedDispatch ? clampBatchWindow(savedDispatch.batchWindow) : 8;
+    const comparePromise = savedDispatch
+      ? apiFetch<ExperimentCompareResponse>("/api/v1/simulator/compare", {
+          method: "POST",
+          body: JSON.stringify({
+            scenario_id: savedDispatch.scenarioId,
+            seeds: [clampedSavedSeed, clampedSavedSeed + 1, clampedSavedSeed + 2],
+            batch_window_seconds: clampedSavedBatch,
+          }),
+        }).catch(() =>
+          apiFetch<ExperimentCompareResponse>("/api/v1/simulator/baseline-compare")
+        )
+      : apiFetch<ExperimentCompareResponse>("/api/v1/simulator/baseline-compare");
+
     Promise.all([
       apiFetch<{ scenarios: ScenarioConfig[] }>("/api/v1/simulator/scenarios"),
-      apiFetch<ExperimentCompareResponse>("/api/v1/simulator/baseline-compare"),
+      comparePromise,
       apiFetch<EvalReport>("/api/v1/procurement/evaluate", {
         method: "POST",
         body: JSON.stringify({}),
@@ -73,11 +128,19 @@ export default function ExperimentsPage() {
       .then(([sRes, baseCmp, baseEval]) => {
         if (!active) return;
         setScenarios(sRes.scenarios);
-        setCompareData(baseCmp);
-        setEvalReport(baseEval);
+        if (!userModifiedRef.current) {
+          if (savedDispatch && getDispatchHandoff()) {
+            setDispatchHandoff(savedDispatch);
+            setScenarioId(savedDispatch.scenarioId);
+            setBatchWindow(clampedSavedBatch);
+            setBaseSeed(clampedSavedSeed);
+          }
+          setCompareData(baseCmp);
+        }
+        setEvalReport((prev) => prev ?? baseEval);
       })
       .catch((err) => {
-        if (!active) return;
+        if (!active || userModifiedRef.current) return;
         setError(err instanceof Error ? err.message : "Failed to load experiment baselines.");
       })
       .finally(() => {
@@ -88,17 +151,22 @@ export default function ExperimentsPage() {
     };
   }, []);
 
+  const safeBaseSeed = clampBaseSeed(baseSeed);
+
   async function runComparison() {
+    userModifiedRef.current = true;
     setLoadingSim(true);
     setError(null);
-    const seeds = Array.from({ length: numSeeds }, (_, i) => 42 + i);
+    const safeBatchWindow = clampBatchWindow(batchWindow);
+    const safeNumSeeds = Math.max(1, Math.min(10, Math.trunc(numSeeds) || 5));
+    const seeds = Array.from({ length: safeNumSeeds }, (_, i) => safeBaseSeed + i);
     try {
       const res = await apiFetch<ExperimentCompareResponse>("/api/v1/simulator/compare", {
         method: "POST",
         body: JSON.stringify({
           scenario_id: scenarioId,
           seeds,
-          batch_window_seconds: batchWindow,
+          batch_window_seconds: safeBatchWindow,
         }),
       });
       setCompareData(res);
@@ -136,18 +204,83 @@ export default function ExperimentsPage() {
       transition={{ duration: 0.4, ease: BAR_EASE }}
       className="space-y-8"
     >
-      <div className="border-b border-[#CFCAC0] pb-6">
-        <div className="inline-flex items-center gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945]">
-          <FlaskConical className="size-3.5 text-[#E0441A]" strokeWidth={1.75} />
-          <span>Controlled NCR Evaluation</span>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#CFCAC0] pb-6">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945]">
+            <FlaskConical className="size-3.5 text-[#E0441A]" strokeWidth={1.75} />
+            <span>Controlled NCR Evaluation</span>
+          </div>
+          <h1 className="mt-3 font-display text-3xl font-bold text-[#141413] sm:text-4xl">
+            Paired-Seed A/B Experiment Lab
+          </h1>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#4A4945]">
+            Evaluate dispatch algorithms across identical Delhi NCR arrival seeds and benchmark NLU accuracy across 25 adversarial buyer profiles.
+          </p>
         </div>
-        <h1 className="mt-3 font-display text-3xl font-bold text-[#141413] sm:text-4xl">
-          Paired-Seed A/B Experiment Lab
-        </h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#4A4945]">
-          Evaluate dispatch algorithms across identical Delhi NCR arrival seeds and benchmark NLU accuracy across 25 adversarial buyer profiles.
-        </p>
+
+        <InspectorTooltip
+          title="Inspect Aggregate Benchmarks"
+          description="Opens the zero-PII Executive Analytics view summarizing live simulation histories, procurement funnels, and corridor benchmarks."
+          meta="Module 3 → Analytics · Zero-PII"
+          preferredSide="bottom"
+        >
+          <Link
+            href="/analytics"
+            className="group mf-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+          >
+            <BarChart3
+              className="size-3.5 text-[#E0441A] transition-colors group-hover:text-white"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Inspect Aggregate Benchmarks →</span>
+          </Link>
+        </InspectorTooltip>
       </div>
+
+      {dispatchHandoff && !bannerDismissed ? (
+        <div
+          role="status"
+          className="mf-panel flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-[#166534] px-4 py-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#166534]/25 bg-[#166534]/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#166534]">
+              <Truck className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                Loaded from Module 2 Dispatch: {dispatchHandoff.scenarioName} (Seed #{dispatchHandoff.seed})
+              </span>
+            </span>
+            <span className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#4A4945]">
+              Batch {dispatchHandoff.batchWindow}s
+            </span>
+            {typeof dispatchHandoff.p95ReductionS === "number" ? (
+              <span className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[#141413]">
+                p95 Δ {dispatchHandoff.p95ReductionS >= 0 ? `-${dispatchHandoff.p95ReductionS}s` : `+${Math.abs(dispatchHandoff.p95ReductionS)}s`}
+              </span>
+            ) : null}
+          </div>
+
+          <InspectorTooltip
+            title="Dismiss Handoff Notice"
+            description="Hides this Module 2 Dispatch banner while keeping the prefilled scenario and batch window ready for testing."
+            meta="Dismiss Notice"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setBannerDismissed(true);
+                clearDispatchHandoff();
+                setDispatchHandoff(null);
+              }}
+              aria-label="Dismiss dispatch handoff notice"
+              className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#EBE8E1] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F5F3EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+            >
+              <X className="size-3" strokeWidth={1.75} aria-hidden="true" />
+              <span>Dismiss</span>
+            </button>
+          </InspectorTooltip>
+        </div>
+      ) : null}
 
       {error ? (
         <div
@@ -211,7 +344,10 @@ export default function ExperimentsPage() {
               <select
                 id="exp-scenario"
                 value={scenarioId}
-                onChange={(e) => setScenarioId(e.target.value)}
+                onChange={(e) => {
+                  userModifiedRef.current = true;
+                  setScenarioId(e.target.value);
+                }}
                 className="mf-input w-full px-3 py-2.5 text-xs font-medium"
               >
                 {scenarios.map((s) => (
@@ -238,7 +374,10 @@ export default function ExperimentsPage() {
                 min="2"
                 max="30"
                 value={batchWindow}
-                onChange={(e) => setBatchWindow(parseInt(e.target.value, 10) || 8)}
+                onChange={(e) => {
+                  userModifiedRef.current = true;
+                  setBatchWindow(clampBatchWindow(e.target.value));
+                }}
                 className="mf-input w-full px-3 py-2.5 font-mono text-xs tabular-nums"
               />
             </InspectorTooltip>
@@ -249,8 +388,8 @@ export default function ExperimentsPage() {
             </label>
             <InspectorTooltip
               title="Paired Random Seed Count"
-              description="Runs seeds 42 through 42+(N-1) across both algorithms to separate true allocation gains from random arrival variance."
-              meta={`Seeds · 42–${42 + numSeeds - 1}`}
+              description={`Runs seeds ${safeBaseSeed} through ${safeBaseSeed + numSeeds - 1} across both algorithms to separate true allocation gains from random arrival variance.`}
+              meta={`Seeds · ${safeBaseSeed}–${safeBaseSeed + numSeeds - 1}`}
               className="mt-1.5 block w-full"
             >
               <input
@@ -259,7 +398,12 @@ export default function ExperimentsPage() {
                 min="1"
                 max="10"
                 value={numSeeds}
-                onChange={(e) => setNumSeeds(Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 5)))}
+                onChange={(e) => {
+                  userModifiedRef.current = true;
+                  setNumSeeds(
+                    Math.max(1, Math.min(10, Math.trunc(Number(e.target.value)) || 5))
+                  );
+                }}
                 className="mf-input w-full px-3 py-2.5 font-mono text-xs tabular-nums"
               />
             </InspectorTooltip>
