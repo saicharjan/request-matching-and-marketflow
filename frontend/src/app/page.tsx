@@ -8,7 +8,10 @@ import { BipartiteSandbox } from "@/components/BipartiteSandbox";
 import { CityZoneMap } from "@/components/CityZoneMap";
 import { ClosingManifestBand } from "@/components/ClosingManifestBand";
 import { DrawnCorridorStage } from "@/components/DrawnCorridorStage";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
 import { ScrollReveal } from "@/components/MotionPrimitives";
+import { NcrCorridorReel } from "@/components/NcrCorridorReel";
+import { NcrDiorama3D } from "@/components/NcrDiorama3D";
 import { NcrEditorialHero } from "@/components/NcrEditorialHero";
 import { apiFetch } from "@/lib/api";
 import type { SimulationRunResponse, ZoneInfo } from "@/lib/types";
@@ -22,6 +25,7 @@ const MODULE_ROWS = [
     desc: "Parses noisy English, Hindi, and Hinglish industrial RFQs with unit conversion and negation handling, clarifies missing fields, enforces MOQ and NCR hub serviceability, and ranks suppliers across seven tunable weights.",
     href: "/procurement",
     cta: "Open RFQ matcher",
+    tip: "Open Module 1 to test live Hinglish/Hindi extraction, multi-turn clarification, and 7-factor supplier weight tuning.",
   },
   {
     num: "02",
@@ -31,6 +35,7 @@ const MODULE_ROWS = [
     desc: "Discrete-event Python heapq simulation across Delhi NCR's true coordinates. Compares greedy nearest-partner dispatch against 8-second batched Kuhn-Munkres bipartite matching on identical seeds with physical bonus repositioning.",
     href: "/dispatch",
     cta: "Open dispatch map",
+    tip: "Open Module 2 to run 60-minute Delhi NCR fleet simulations, scrub vehicle playback, and inspect per-hub p95 wait equity.",
   },
   {
     num: "03",
@@ -40,6 +45,7 @@ const MODULE_ROWS = [
     desc: "Feeds identical partner fleets and arrival streams into both algorithms across multiple random seeds to isolate allocation gains from variance, alongside the 25-case multilingual procurement suite.",
     href: "/experiments",
     cta: "Open A/B lab",
+    tip: "Open the Experiment Lab to run 3-to-10 seed paired comparisons and execute the 25-case regression suite.",
   },
 ];
 
@@ -81,15 +87,42 @@ export default function OverviewPage() {
       {/* Stage 1: Pinned 185svh Hasselblad Editorial Hero + Scroll Zoom & Hairline Trajectory */}
       <NcrEditorialHero />
 
-      {/* Stage 2: Interactive Draggable Kuhn-Munkres vs Greedy Blueprint Sandbox */}
+      {/* Stage 2: KeyShot Daylight 3D PBR Architectural Scale Maquette of Delhi NCR */}
       <section
-        id="solver-sandbox"
+        id="maquette-3d"
         className="mx-auto max-w-[1400px] space-y-6 px-4 py-20 sm:px-8"
       >
         <ScrollReveal className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <div className="space-y-2 lg:col-span-7">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E0441A]">
-              Live Algorithm Playground
+              3D Physical Architecture Model · PBR Daylight CAD
+            </p>
+            <h2 className="font-display text-[clamp(28px,4.2vw,50px)] font-bold leading-[1.0] text-[#141413]">
+              Inspect Delhi NCR&apos;s freight corridors in 3D
+            </h2>
+          </div>
+          <p className="text-sm leading-relaxed text-[#4A4945] lg:col-span-5">
+            Drag to rotate 360°, hover any sculpted industrial compound for live p95 specs, lift the
+            elevated bridges in <strong>Exploded Cutaway</strong>, and toggle between{" "}
+            <strong>Kuhn-Munkres 8s</strong> and <strong>Greedy Nearest</strong> to watch physical
+            vans re-route in real time.
+          </p>
+        </ScrollReveal>
+
+        <ScrollReveal delay={0.06}>
+          <NcrDiorama3D />
+        </ScrollReveal>
+      </section>
+
+      {/* Stage 3: Interactive Draggable 2D Kuhn-Munkres vs Greedy Blueprint Sandbox */}
+      <section
+        id="solver-sandbox"
+        className="mx-auto max-w-[1400px] space-y-6 border-t border-[#CFCAC0] px-4 py-20 sm:px-8"
+      >
+        <ScrollReveal className="grid gap-6 lg:grid-cols-12 lg:items-end">
+          <div className="space-y-2 lg:col-span-7">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E0441A]">
+              2D Live Algorithm Playground
             </p>
             <h2 className="font-display text-[clamp(28px,4.2vw,50px)] font-bold leading-[1.0] text-[#141413]">
               Grab a van. Break greedy matching yourself.
@@ -97,9 +130,7 @@ export default function OverviewPage() {
           </div>
           <p className="text-sm leading-relaxed text-[#4A4945] lg:col-span-5">
             Drag any carbon delivery van or safety-orange order across the Delhi NCR schematic
-            below. Toggle between <strong>Kuhn-Munkres Optimal</strong> and{" "}
-            <strong>Greedy Nearest</strong> to see total fleet deadhead distance re-solve live at
-            60fps.
+            below. Every drag re-solves the exact Hungarian matrix and Greedy baseline at 60fps.
           </p>
         </ScrollReveal>
 
@@ -108,7 +139,10 @@ export default function OverviewPage() {
         </ScrollReveal>
       </section>
 
-      {/* Stage 3: High-Contrast Matte Carbon Band — Live 3D Satellite Delhi NCR Map */}
+      {/* Stage 4: Scrolltide Pinned 300svh Horizontal Sideways Editorial Reel */}
+      <NcrCorridorReel />
+
+      {/* Stage 5: High-Contrast Matte Carbon Band — Real 3D Satellite Delhi NCR Map */}
       <section
         id="satellite-stage"
         className="border-t border-b border-[#2B2B28] bg-[#141413] py-20 text-[#EBE8E1]"
@@ -125,22 +159,34 @@ export default function OverviewPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => void runQuickPreview("batched")}
-                disabled={simulating}
-                className="mf-btn-accent px-4 py-2 text-xs disabled:opacity-50"
+              <InspectorTooltip
+                title="Overlay Batched Surge on Satellite Map"
+                description="Executes a real 60-minute Connaught Place surge simulation (seed #42, 8s Kuhn-Munkres batching) via FastAPI and draws all matched vehicle routes over Delhi NCR satellite imagery."
+                meta="POST /api/v1/simulator/run"
               >
-                {simulating ? "Simulating 60m NCR..." : "Overlay Batched Surge"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void runQuickPreview("nearest")}
-                disabled={simulating}
-                className="rounded-full border border-[#EBE8E1]/25 px-4 py-2 text-xs font-medium text-[#EBE8E1] transition hover:border-[#EBE8E1] hover:bg-[#EBE8E1] hover:text-[#141413] disabled:opacity-50"
+                <button
+                  type="button"
+                  onClick={() => void runQuickPreview("batched")}
+                  disabled={simulating}
+                  className="mf-btn-accent px-4 py-2 text-xs disabled:opacity-50"
+                >
+                  {simulating ? "Simulating 60m NCR..." : "Overlay Batched Surge"}
+                </button>
+              </InspectorTooltip>
+              <InspectorTooltip
+                title="Overlay Greedy Nearest Counterfactual"
+                description="Runs the identical seed #42 surge stream using immediate Greedy Nearest dispatch so you can visually compare cross-corridor route sprawl directly on the satellite map."
+                meta="Identical-Seed Counterfactual"
               >
-                Compare Greedy
-              </button>
+                <button
+                  type="button"
+                  onClick={() => void runQuickPreview("nearest")}
+                  disabled={simulating}
+                  className="rounded-full border border-[#EBE8E1]/25 px-4 py-2 text-xs font-medium text-[#EBE8E1] transition hover:border-[#EBE8E1] hover:bg-[#EBE8E1] hover:text-[#141413] disabled:opacity-50"
+                >
+                  Compare Greedy
+                </button>
+              </InspectorTooltip>
             </div>
           </ScrollReveal>
 
@@ -184,20 +230,26 @@ export default function OverviewPage() {
                 </>
               )}
             </p>
-            <Link
-              href="/dispatch"
-              className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#E0441A] hover:text-[#EBE8E1] transition"
+            <InspectorTooltip
+              title="Open Full Replay Scrubber"
+              description="Jump to the dedicated Dispatch Simulator with all 7 Delhi NCR scenarios, timeline event logs, bonus incentives, and minute-by-minute vehicle replay."
+              meta="Route: /dispatch"
             >
-              Full replay scrubber &amp; 7 scenarios <ArrowUpRight className="size-3.5" />
-            </Link>
+              <Link
+                href="/dispatch"
+                className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#E0441A] hover:text-[#EBE8E1] transition"
+              >
+                Full replay scrubber &amp; 7 scenarios <ArrowUpRight className="size-3.5" />
+              </Link>
+            </InspectorTooltip>
           </div>
         </div>
       </section>
 
-      {/* Stage 4: Pinned 240svh Self-Drawing Blueprint Corridor (Zero Info Boxes) */}
+      {/* Stage 6: Pinned 240svh Self-Drawing Blueprint Corridor (Zero Info Boxes) */}
       <DrawnCorridorStage />
 
-      {/* Stage 5: Clean Editorial Module Index Rows (Zero Boxed Cards) */}
+      {/* Stage 7: Clean Editorial Module Index Rows (Zero Boxed Cards) */}
       <section className="mx-auto max-w-[1400px] space-y-6 px-4 py-24 sm:px-8">
         <ScrollReveal className="space-y-2">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#74716B]">
@@ -229,20 +281,22 @@ export default function OverviewPage() {
               </div>
               <p className="text-sm leading-relaxed text-[#4A4945] lg:col-span-5">{row.desc}</p>
               <div className="lg:col-span-2 lg:text-right">
-                <Link
-                  href={row.href}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#141413] group-hover:text-[#E0441A] transition"
-                >
-                  {row.cta}
-                  <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </Link>
+                <InspectorTooltip title={row.title} description={row.tip} meta={`Open ${row.href}`}>
+                  <Link
+                    href={row.href}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#141413] group-hover:text-[#E0441A] transition"
+                  >
+                    {row.cta}
+                    <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </Link>
+                </InspectorTooltip>
               </div>
             </motion.div>
           ))}
         </div>
       </section>
 
-      {/* Stage 6: Matte Carbon Closing Manifest + Edge-to-Edge Measured MARKETFLOW */}
+      {/* Stage 8: Matte Carbon Closing Manifest + Edge-to-Edge Measured MARKETFLOW */}
       <ClosingManifestBand />
     </div>
   );

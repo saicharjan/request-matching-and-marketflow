@@ -21,11 +21,34 @@ import {
 import { useEffect, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { CityZoneMap } from "@/components/CityZoneMap";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
 import { MetricCard } from "@/components/MetricCard";
+import { TiltSurface } from "@/components/TiltSurface";
 import { apiFetch } from "@/lib/api";
 import type { ScenarioConfig, SimulationRunResponse, ZoneInfo } from "@/lib/types";
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+const SPEED_TOOLTIPS: Record<1 | 5 | 20, { title: string; description: string; meta: string }> = {
+  1: {
+    title: "1x Inspection Pace",
+    description:
+      "Advances 12 simulated seconds per animation tick so you can watch individual van offers and pickup legs closely.",
+    meta: "Playback · Slow Detail",
+  },
+  5: {
+    title: "5x Standard Pace",
+    description:
+      "Advances 60 simulated seconds per tick for a balanced view of hub surges building and clearing across NCR.",
+    meta: "Playback · Balanced",
+  },
+  20: {
+    title: "20x Rapid Sweep",
+    description:
+      "Advances 4 simulated minutes per tick to review the entire 60-minute corridor flow in just a few seconds.",
+    meta: "Playback · Fast Scan",
+  },
+};
 
 function formatClock(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
@@ -183,20 +206,27 @@ export default function DispatchSimulatorPage() {
           </p>
         </div>
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.98 }}
-          onClick={() => void executeRun()}
-          disabled={loading}
-          className="mf-btn-accent inline-flex items-center gap-2 px-5 py-2.5 text-xs disabled:opacity-50"
+        <InspectorTooltip
+          title="Run 60-Min NCR Simulation"
+          description="Executes a full 3,600-second discrete-event heapq dispatch simulation across all 6 Delhi NCR hubs and automatically computes an identical-seed counterfactual."
+          meta="POST /api/v1/simulator/run"
+          preferredSide="bottom"
         >
-          {loading ? (
-            <Loader2 size={15} strokeWidth={1.75} className="animate-spin" />
-          ) : (
-            <Play size={15} strokeWidth={1.75} />
-          )}
-          <span>{loading ? "Simulating 60m NCR Flow..." : "Run 60-Min NCR Simulation"}</span>
-        </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={() => void executeRun()}
+            disabled={loading}
+            className="mf-btn-accent inline-flex items-center gap-2 px-5 py-2.5 text-xs disabled:opacity-50"
+          >
+            {loading ? (
+              <Loader2 size={15} strokeWidth={1.75} className="animate-spin" />
+            ) : (
+              <Play size={15} strokeWidth={1.75} />
+            )}
+            <span>{loading ? "Simulating 60m NCR Flow..." : "Run 60-Min NCR Simulation"}</span>
+          </motion.button>
+        </InspectorTooltip>
       </div>
 
       <AnimatePresence>
@@ -228,26 +258,33 @@ export default function DispatchSimulatorPage() {
             <label htmlFor="ncr-scenario" className="text-xs font-medium text-[#4A4945]">
               NCR Traffic Scenario
             </label>
-            <select
-              id="ncr-scenario"
-              value={scenarioId}
-              onChange={(e) => {
-                const next = e.target.value;
-                setScenarioId(next);
-                const found = scenarios.find((s) => s.id === next);
-                if (found) {
-                  setIncentiveEnabled(found.incentive_enabled);
-                  setIncentiveBonus(found.incentive_bonus || 45);
-                }
-              }}
-              className="mf-input w-full px-3 py-2.5 text-xs font-medium"
+            <InspectorTooltip
+              title="Select NCR Demand Scenario"
+              description="Switches fleet size, order arrival rate, and corridor surge profile across Delhi NCR's 6 industrial hubs."
+              meta="7 Reproducible Scenarios"
+              className="block w-full"
             >
-              {scenarios.map((s) => (
-                <option key={s.id} value={s.id} className="bg-[#FBFAF7] text-[#141413]">
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              <select
+                id="ncr-scenario"
+                value={scenarioId}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setScenarioId(next);
+                  const found = scenarios.find((s) => s.id === next);
+                  if (found) {
+                    setIncentiveEnabled(found.incentive_enabled);
+                    setIncentiveBonus(found.incentive_bonus || 45);
+                  }
+                }}
+                className="mf-input w-full px-3 py-2.5 text-xs font-medium"
+              >
+                {scenarios.map((s) => (
+                  <option key={s.id} value={s.id} className="bg-[#FBFAF7] text-[#141413]">
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </InspectorTooltip>
             {activeScenario ? (
               <div className="space-y-2 pt-1">
                 <p className="text-xs leading-relaxed text-[#74716B]">
@@ -273,35 +310,49 @@ export default function DispatchSimulatorPage() {
           <div className="space-y-1.5">
             <span className="block text-xs font-medium text-[#4A4945]">Allocation Strategy</span>
             <div className="grid grid-cols-2 gap-2">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                aria-pressed={algorithm === "nearest"}
-                onClick={() => setAlgorithm("nearest")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
-                  algorithm === "nearest"
-                    ? "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]"
-                    : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
-                }`}
+              <InspectorTooltip
+                title="Greedy Nearest Dispatch"
+                description="Assigns each arriving order immediately to the single closest idle van. Zero batching delay, but triggers cross-corridor sprawl and higher p95 tail waits under surges."
+                meta="Baseline · Local Greedy"
+                className="flex w-full"
               >
-                <Zap size={15} strokeWidth={1.75} />
-                <span>Greedy Nearest</span>
-              </motion.button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  aria-pressed={algorithm === "nearest"}
+                  onClick={() => setAlgorithm("nearest")}
+                  className={`inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                    algorithm === "nearest"
+                      ? "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]"
+                      : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
+                  }`}
+                >
+                  <Zap size={15} strokeWidth={1.75} />
+                  <span>Greedy Nearest</span>
+                </motion.button>
+              </InspectorTooltip>
 
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                aria-pressed={algorithm === "batched"}
-                onClick={() => setAlgorithm("batched")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
-                  algorithm === "batched"
-                    ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
-                    : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
-                }`}
+              <InspectorTooltip
+                title="Batched Bipartite (Kuhn-Munkres)"
+                description="Pools incoming requests across the batch window and solves global minimum-cost bipartite matching to prevent greedy starvation and slash p95 pickup waits."
+                meta="Optimal · Hungarian Solver"
+                className="flex w-full"
               >
-                <Layers size={15} strokeWidth={1.75} />
-                <span>Batched Bipartite</span>
-              </motion.button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  aria-pressed={algorithm === "batched"}
+                  onClick={() => setAlgorithm("batched")}
+                  className={`inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                    algorithm === "batched"
+                      ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
+                      : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
+                  }`}
+                >
+                  <Layers size={15} strokeWidth={1.75} />
+                  <span>Batched Bipartite</span>
+                </motion.button>
+              </InspectorTooltip>
             </div>
           </div>
 
@@ -314,26 +365,33 @@ export default function DispatchSimulatorPage() {
                 transition={{ duration: 0.2, ease: EASE_OUT }}
                 className="overflow-hidden"
               >
-                <div className="space-y-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3">
-                  <div className="flex justify-between text-xs">
-                    <label htmlFor="batch-window" className="font-medium text-[#4A4945]">
-                      Batch Collection Window
-                    </label>
-                    <span className="font-mono font-semibold tabular-nums text-[#E0441A]">
-                      {batchWindow}s
-                    </span>
+                <InspectorTooltip
+                  title="Batch Collection Window"
+                  description="Sets how many seconds orders accumulate before each Kuhn-Munkres global assignment solve. Longer windows pool more options at the cost of slight match delay."
+                  meta={`Current Window · ${batchWindow}s`}
+                  className="block w-full"
+                >
+                  <div className="space-y-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3">
+                    <div className="flex justify-between text-xs">
+                      <label htmlFor="batch-window" className="font-medium text-[#4A4945]">
+                        Batch Collection Window
+                      </label>
+                      <span className="font-mono font-semibold tabular-nums text-[#E0441A]">
+                        {batchWindow}s
+                      </span>
+                    </div>
+                    <input
+                      id="batch-window"
+                      type="range"
+                      min="2"
+                      max="30"
+                      step="1"
+                      value={batchWindow}
+                      onChange={(e) => setBatchWindow(parseInt(e.target.value, 10))}
+                      className="w-full"
+                    />
                   </div>
-                  <input
-                    id="batch-window"
-                    type="range"
-                    min="2"
-                    max="30"
-                    step="1"
-                    value={batchWindow}
-                    onChange={(e) => setBatchWindow(parseInt(e.target.value, 10))}
-                    className="w-full"
-                  />
-                </div>
+                </InspectorTooltip>
               </motion.div>
             ) : null}
           </AnimatePresence>
@@ -343,33 +401,47 @@ export default function DispatchSimulatorPage() {
               <label htmlFor="random-seed" className="text-xs font-medium text-[#4A4945]">
                 Random Seed
               </label>
-              <input
-                id="random-seed"
-                type="number"
-                min="1"
-                max="99999"
-                value={seed}
-                onChange={(e) => setSeed(parseInt(e.target.value, 10) || 42)}
-                className="mf-input mt-1.5 w-full px-3 py-2 font-mono text-xs tabular-nums"
-              />
+              <InspectorTooltip
+                title="Deterministic RNG Seed"
+                description="Fixes order arrivals, coordinates, and starting partner positions so Greedy Nearest and Batched Bipartite are compared on the exact same traffic stream."
+                meta={`Seed #${seed}`}
+                className="mt-1.5 block w-full"
+              >
+                <input
+                  id="random-seed"
+                  type="number"
+                  min="1"
+                  max="99999"
+                  value={seed}
+                  onChange={(e) => setSeed(parseInt(e.target.value, 10) || 42)}
+                  className="mf-input w-full px-3 py-2 font-mono text-xs tabular-nums"
+                />
+              </InspectorTooltip>
             </div>
 
             <div>
               <span className="block text-xs font-medium text-[#4A4945]">Deficit Bonus</span>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                aria-pressed={incentiveEnabled}
-                onClick={() => setIncentiveEnabled((v) => !v)}
-                className={`mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
-                  incentiveEnabled
-                    ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
-                    : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
-                }`}
+              <InspectorTooltip
+                title="Deficit-Zone Repositioning Bonus"
+                description="Toggles dynamic INR bonus offers that incentivize idle vans in surplus corridors to physically drive toward spiking deficit hubs before queues stall."
+                meta={incentiveEnabled ? `Active · ₹${incentiveBonus} Payout` : "Off · Pure Dispatch Only"}
+                className="mt-1.5 flex w-full"
               >
-                {incentiveEnabled ? <Check size={14} strokeWidth={2} /> : null}
-                <span>{incentiveEnabled ? "Active" : "Off"}</span>
-              </motion.button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  aria-pressed={incentiveEnabled}
+                  onClick={() => setIncentiveEnabled((v) => !v)}
+                  className={`inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                    incentiveEnabled
+                      ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
+                      : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
+                  }`}
+                >
+                  {incentiveEnabled ? <Check size={14} strokeWidth={2} /> : null}
+                  <span>{incentiveEnabled ? "Active" : "Off"}</span>
+                </motion.button>
+              </InspectorTooltip>
             </div>
           </div>
 
@@ -382,26 +454,33 @@ export default function DispatchSimulatorPage() {
                 transition={{ duration: 0.2, ease: EASE_OUT }}
                 className="overflow-hidden"
               >
-                <div className="space-y-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3">
-                  <div className="flex justify-between text-xs">
-                    <label htmlFor="incentive-bonus" className="font-medium text-[#4A4945]">
-                      Repositioning Payout
-                    </label>
-                    <span className="font-mono font-semibold tabular-nums text-[#B45309]">
-                      ₹{incentiveBonus}
-                    </span>
+                <InspectorTooltip
+                  title="Repositioning Bonus Payout"
+                  description="Sets the INR incentive offered per surplus-to-deficit corridor relocation. Higher payouts boost acceptance rate while raising incentive spend per completed order."
+                  meta={`Payout · ₹${incentiveBonus} / Relocate`}
+                  className="block w-full"
+                >
+                  <div className="space-y-2 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3">
+                    <div className="flex justify-between text-xs">
+                      <label htmlFor="incentive-bonus" className="font-medium text-[#4A4945]">
+                        Repositioning Payout
+                      </label>
+                      <span className="font-mono font-semibold tabular-nums text-[#B45309]">
+                        ₹{incentiveBonus}
+                      </span>
+                    </div>
+                    <input
+                      id="incentive-bonus"
+                      type="range"
+                      min="10"
+                      max="150"
+                      step="5"
+                      value={incentiveBonus}
+                      onChange={(e) => setIncentiveBonus(parseInt(e.target.value, 10))}
+                      className="w-full"
+                    />
                   </div>
-                  <input
-                    id="incentive-bonus"
-                    type="range"
-                    min="10"
-                    max="150"
-                    step="5"
-                    value={incentiveBonus}
-                    onChange={(e) => setIncentiveBonus(parseInt(e.target.value, 10))}
-                    className="w-full"
-                  />
-                </div>
+                </InspectorTooltip>
               </motion.div>
             ) : null}
           </AnimatePresence>
@@ -428,70 +507,99 @@ export default function DispatchSimulatorPage() {
               className="mf-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
             >
               <div className="flex items-center gap-2">
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => {
-                    if (playbackTimeS === null || playbackTimeS >= maxDurationS) {
-                      setPlaybackTimeS(0);
-                      setIsPlaying(true);
-                      return;
-                    }
-                    setIsPlaying((p) => !p);
-                  }}
-                  className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+                <InspectorTooltip
+                  title={effectivePlaying ? "Pause Fleet Replay" : "Replay 60-Min Fleet Flow"}
+                  description={
+                    effectivePlaying
+                      ? "Freezes the animated NCR vehicle playback and discrete-event log at the current timestamp for inspection."
+                      : "Animates matched delivery vans, order pickups, and live dispatch events sequentially from 00:00 through 60:00."
+                  }
+                  meta={effectivePlaying ? "Transport · Pause" : `Transport · Play at ${playbackSpeed}x`}
                 >
-                  {effectivePlaying ? (
-                    <Pause size={14} strokeWidth={2} />
-                  ) : (
-                    <Play size={14} strokeWidth={2} />
-                  )}
-                  <span>{effectivePlaying ? "Pause" : "Replay Flow"}</span>
-                </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => {
+                      if (playbackTimeS === null || playbackTimeS >= maxDurationS) {
+                        setPlaybackTimeS(0);
+                        setIsPlaying(true);
+                        return;
+                      }
+                      setIsPlaying((p) => !p);
+                    }}
+                    className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+                  >
+                    {effectivePlaying ? (
+                      <Pause size={14} strokeWidth={2} />
+                    ) : (
+                      <Play size={14} strokeWidth={2} />
+                    )}
+                    <span>{effectivePlaying ? "Pause" : "Replay Flow"}</span>
+                  </motion.button>
+                </InspectorTooltip>
 
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => {
-                    setIsPlaying(false);
-                    setPlaybackTimeS((prev) => Math.min(maxDurationS, (prev ?? 0) + 120));
-                  }}
-                  className="mf-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
+                <InspectorTooltip
+                  title="Step Forward +2 Minutes"
+                  description="Pauses continuous playback and jumps the simulation clock ahead by 120 seconds to inspect surge transitions step by step."
+                  meta="Transport · +120s Step"
                 >
-                  <FastForward size={14} strokeWidth={1.75} />
-                  <span>+2m</span>
-                </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setPlaybackTimeS((prev) => Math.min(maxDurationS, (prev ?? 0) + 120));
+                    }}
+                    className="mf-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-xs"
+                  >
+                    <FastForward size={14} strokeWidth={1.75} />
+                    <span>+2m</span>
+                  </motion.button>
+                </InspectorTooltip>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPlaying(false);
-                    setPlaybackTimeS(null);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#4A4945] transition-colors hover:bg-[#E2DED5] hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                <InspectorTooltip
+                  title="Show Full 60-Min Snapshot"
+                  description="Clears the time filter to render every completed route segment and all dispatch events from the full hour at once."
+                  meta="Transport · All Routes"
                 >
-                  <RotateCcw size={13} strokeWidth={1.75} />
-                  <span>Full Snapshot</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setPlaybackTimeS(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[#4A4945] transition-colors hover:bg-[#E2DED5] hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                  >
+                    <RotateCcw size={13} strokeWidth={1.75} />
+                    <span>Full Snapshot</span>
+                  </button>
+                </InspectorTooltip>
               </div>
 
               <div className="flex min-w-[180px] flex-1 items-center gap-2.5">
                 <span className="min-w-[42px] font-mono text-xs font-semibold tabular-nums text-[#E0441A]">
                   {playbackTimeS === null ? formatClock(maxDurationS) : formatClock(playbackTimeS)}
                 </span>
-                <input
-                  type="range"
-                  aria-label="Simulation replay clock"
-                  min="0"
-                  max={maxDurationS}
-                  step="30"
-                  value={playbackTimeS ?? maxDurationS}
-                  onChange={(e) => {
-                    setIsPlaying(false);
-                    setPlaybackTimeS(parseInt(e.target.value, 10));
-                  }}
-                  className="w-full"
-                />
+                <InspectorTooltip
+                  title="Scrub Simulation Clock"
+                  description="Drag to jump directly to any 30-second interval across the 60-minute Delhi NCR shift and synchronize map routes with the event log."
+                  meta="Timeline Scrubber · 30s Increments"
+                  className="flex flex-1"
+                >
+                  <input
+                    type="range"
+                    aria-label="Simulation replay clock"
+                    min="0"
+                    max={maxDurationS}
+                    step="30"
+                    value={playbackTimeS ?? maxDurationS}
+                    onChange={(e) => {
+                      setIsPlaying(false);
+                      setPlaybackTimeS(parseInt(e.target.value, 10));
+                    }}
+                    className="w-full"
+                  />
+                </InspectorTooltip>
                 <span className="hidden font-mono text-[11px] tabular-nums text-[#74716B] sm:inline">
                   {formatClock(maxDurationS)}
                 </span>
@@ -500,25 +608,32 @@ export default function DispatchSimulatorPage() {
               <div className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#E2DED5] p-0.5">
                 {([1, 5, 20] as const).map((spd) => {
                   const active = playbackSpeed === spd;
+                  const spdTip = SPEED_TOOLTIPS[spd];
                   return (
-                    <button
+                    <InspectorTooltip
                       key={spd}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setPlaybackSpeed(spd)}
-                      className={`relative rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
-                        active ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
-                      }`}
+                      title={spdTip.title}
+                      description={spdTip.description}
+                      meta={spdTip.meta}
                     >
-                      {active ? (
-                        <motion.span
-                          layoutId="dispatch-speed-pill"
-                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-full bg-[#141413]"
-                        />
-                      ) : null}
-                      <span className="relative z-10">{spd}x</span>
-                    </button>
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setPlaybackSpeed(spd)}
+                        className={`relative rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                          active ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
+                        }`}
+                      >
+                        {active ? (
+                          <motion.span
+                            layoutId="dispatch-speed-pill"
+                            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-full bg-[#141413]"
+                          />
+                        ) : null}
+                        <span className="relative z-10">{spd}x</span>
+                      </button>
+                    </InspectorTooltip>
                   );
                 })}
               </div>
@@ -536,13 +651,14 @@ export default function DispatchSimulatorPage() {
           className="space-y-6"
         >
           {cmp ? (
-            <div
-              className={`mf-panel border-l-[3px] p-5 ${
-                cmp.p95_wait_reduction_s >= 0
-                  ? "border-l-[#166534]"
-                  : "border-l-[#E0441A]"
-              }`}
-            >
+            <TiltSurface maxTilt={1.6} className="rounded-[6px]">
+              <div
+                className={`mf-panel border-l-[3px] p-5 ${
+                  cmp.p95_wait_reduction_s >= 0
+                    ? "border-l-[#166534]"
+                    : "border-l-[#E0441A]"
+                }`}
+              >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="max-w-3xl space-y-1.5">
                   <div className="inline-flex items-center gap-1.5 font-mono text-xs text-[#74716B]">
@@ -614,7 +730,8 @@ export default function DispatchSimulatorPage() {
                   </div>
                 </div>
               </div>
-            </div>
+              </div>
+            </TiltSurface>
           ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -741,40 +858,46 @@ export default function DispatchSimulatorPage() {
                   <label htmlFor="dispatch-event-filter" className="sr-only">
                     Filter dispatch events
                   </label>
-                  <select
-                    id="dispatch-event-filter"
-                    value={eventFilter}
-                    onChange={(e) => setEventFilter(e.target.value)}
-                    className="mf-input px-2.5 py-1.5 text-xs font-medium"
+                  <InspectorTooltip
+                    title="Filter Dispatch Event Stream"
+                    description="Narrows the discrete-event timeline to a specific lifecycle stage such as offer rejections, cancellations, or bonus repositions."
+                    meta="Timeline Event Filter"
                   >
-                    <option value="ALL" className="bg-[#FBFAF7] text-[#141413]">
-                      All Events
-                    </option>
-                    <option value="REQUEST_GENERATED" className="bg-[#FBFAF7] text-[#141413]">
-                      Order Arrivals
-                    </option>
-                    <option value="OFFER_SENT" className="bg-[#FBFAF7] text-[#141413]">
-                      Offers Dispatched
-                    </option>
-                    <option value="OFFER_ACCEPTED" className="bg-[#FBFAF7] text-[#141413]">
-                      Accepted
-                    </option>
-                    <option value="OFFER_REJECTED" className="bg-[#FBFAF7] text-[#141413]">
-                      Rejected
-                    </option>
-                    <option value="TRIP_STARTED" className="bg-[#FBFAF7] text-[#141413]">
-                      Pickup Reached
-                    </option>
-                    <option value="TRIP_COMPLETED" className="bg-[#FBFAF7] text-[#141413]">
-                      Delivered
-                    </option>
-                    <option value="TRIP_CANCELLED" className="bg-[#FBFAF7] text-[#141413]">
-                      Cancelled
-                    </option>
-                    <option value="INCENTIVE_REPOSITION" className="bg-[#FBFAF7] text-[#141413]">
-                      Bonus Reposition
-                    </option>
-                  </select>
+                    <select
+                      id="dispatch-event-filter"
+                      value={eventFilter}
+                      onChange={(e) => setEventFilter(e.target.value)}
+                      className="mf-input px-2.5 py-1.5 text-xs font-medium"
+                    >
+                      <option value="ALL" className="bg-[#FBFAF7] text-[#141413]">
+                        All Events
+                      </option>
+                      <option value="REQUEST_GENERATED" className="bg-[#FBFAF7] text-[#141413]">
+                        Order Arrivals
+                      </option>
+                      <option value="OFFER_SENT" className="bg-[#FBFAF7] text-[#141413]">
+                        Offers Dispatched
+                      </option>
+                      <option value="OFFER_ACCEPTED" className="bg-[#FBFAF7] text-[#141413]">
+                        Accepted
+                      </option>
+                      <option value="OFFER_REJECTED" className="bg-[#FBFAF7] text-[#141413]">
+                        Rejected
+                      </option>
+                      <option value="TRIP_STARTED" className="bg-[#FBFAF7] text-[#141413]">
+                        Pickup Reached
+                      </option>
+                      <option value="TRIP_COMPLETED" className="bg-[#FBFAF7] text-[#141413]">
+                        Delivered
+                      </option>
+                      <option value="TRIP_CANCELLED" className="bg-[#FBFAF7] text-[#141413]">
+                        Cancelled
+                      </option>
+                      <option value="INCENTIVE_REPOSITION" className="bg-[#FBFAF7] text-[#141413]">
+                        Bonus Reposition
+                      </option>
+                    </select>
+                  </InspectorTooltip>
                 </div>
               </div>
 

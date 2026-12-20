@@ -21,19 +21,132 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
+import { TiltSurface } from "@/components/TiltSurface";
 import { apiFetch } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
 import { getVisitorId } from "@/lib/telemetry";
 import type { CatalogSupplier, MatchResponse } from "@/lib/types";
 
 const PRESET_PROMPTS = [
-  { label: "500 kg Food-Grade PP · Noida", text: "Need 500 kg food-grade PP granules in Noida" },
-  { label: "Clarify NCR Hub", text: "Need 25 sheets 6061 2mm aluminum sheet" },
-  { label: "Hindi Buyer · नोएडा", text: "नोएडा में 400 किलो फूड ग्रेड पीपी ग्रैन्यूल चाहिए" },
-  { label: "Hinglish + Typo · Gurgoan", text: "Need 500 pcs corugated boxes in Gurgoan urgent" },
-  { label: "1.5 Ton → Kg · Okhla", text: "Need 1.5 ton food-grade PP granules in Okhla" },
-  { label: "Below MOQ (Blocker)", text: "Need 20 kg food-grade PP granules in Delhi" },
+  {
+    label: "500 kg Food-Grade PP · Noida",
+    text: "Need 500 kg food-grade PP granules in Noida",
+    tipTitle: "Baseline English RFQ",
+    tipDesc:
+      "Happy-path industrial query with explicit product, food-grade spec, quantity, and Noida hub to demonstrate full 3-stage extraction and 7-factor supplier ranking.",
+    tipMeta: "Tests · Standard English Extraction",
+  },
+  {
+    label: "Clarify NCR Hub",
+    text: "Need 25 sheets 6061 2mm aluminum sheet",
+    tipTitle: "Missing NCR Hub Clarification",
+    tipDesc:
+      "Intentionally omits delivery city so Engine 01 pauses before ranking and asks a targeted follow-up question instead of guessing a corridor.",
+    tipMeta: "Tests · Multi-Turn Slot Clarification",
+  },
+  {
+    label: "Hindi Buyer · नोएडा",
+    text: "नोएडा में 400 किलो फूड ग्रेड पीपी ग्रैन्यूल चाहिए",
+    tipTitle: "Devanagari Hindi NLU",
+    tipDesc:
+      "Extracts 400 kg quantity, food-grade PP specification, and Noida hub directly from native Hindi script without relying on English keywords.",
+    tipMeta: "Tests · Hindi Script Parsing",
+  },
+  {
+    label: "Hinglish + Typo · Gurgoan",
+    text: "Need 500 pcs corugated boxes in Gurgoan urgent",
+    tipTitle: "Typo & Hinglish Normalization",
+    tipDesc:
+      "Resolves misspelled 'corugated' and 'Gurgoan' into corrugated boxes for Gurugram while preserving urgent delivery intent.",
+    tipMeta: "Tests · Fuzzy Spelling + Urgency",
+  },
+  {
+    label: "1.5 Ton → Kg · Okhla",
+    text: "Need 1.5 ton food-grade PP granules in Okhla",
+    tipTitle: "Metric Tonne → Kg Conversion",
+    tipDesc:
+      "Normalizes '1.5 ton' into 1,500 kg before running supplier MOQ and production capacity gates across Okhla-serviceable manufacturers.",
+    tipMeta: "Tests · Unit Normalization Gate",
+  },
+  {
+    label: "Below MOQ (Blocker)",
+    text: "Need 20 kg food-grade PP granules in Delhi",
+    tipTitle: "Hard MOQ Eligibility Blocker",
+    tipDesc:
+      "Requests 20 kg—below every polymer manufacturer's minimum order quantity—triggering an explicit diagnostic blocker instead of returning unqualified suppliers.",
+    tipMeta: "Tests · Hard MOQ Rejection",
+  },
 ];
+
+const WEIGHT_TOOLTIPS: Record<string, { title: string; description: string; meta: string }> = {
+  product: {
+    title: "Product & Spec Match Weight",
+    description:
+      "Controls how strongly exact grade, alloy, or spec alignment boosts a supplier in the final score.",
+    meta: "Factor 1 of 7 · Spec Fidelity",
+  },
+  availability: {
+    title: "Stock Availability Weight",
+    description:
+      "Prioritizes manufacturers with verified ready stock over limited or made-to-order inventory.",
+    meta: "Factor 2 of 7 · Inventory Certainty",
+  },
+  price: {
+    title: "Unit Price Competitiveness Weight",
+    description:
+      "Rewards lower per-unit INR quotes normalized against the other eligible NCR suppliers in this shortlist.",
+    meta: "Factor 3 of 7 · Normalized Cost",
+  },
+  delivery: {
+    title: "NCR Delivery Speed Weight",
+    description:
+      "Favors shorter dispatch lead times across Bawana, Okhla, Noida, Mayapuri, Gurugram, and Faridabad.",
+    meta: "Factor 4 of 7 · Lead-Time Velocity",
+  },
+  response: {
+    title: "Supplier Reply Probability Weight",
+    description:
+      "Weights historical quote responsiveness so fast-replying factories rank higher for urgent RFQs.",
+    meta: "Factor 5 of 7 · Response Likelihood",
+  },
+  quality: {
+    title: "Material Grade Quality Weight",
+    description:
+      "Emphasizes batch QA consistency and verified material certification scores across past NCR orders.",
+    meta: "Factor 6 of 7 · QA Track Record",
+  },
+  reliability: {
+    title: "Fulfilment Reliability Weight",
+    description:
+      "Weights on-time, in-full delivery completion history to penalize flaky traders on bulk orders.",
+    meta: "Factor 7 of 7 · Fulfilment Trust",
+  },
+};
+
+const FEEDBACK_TOOLTIPS: Record<
+  "quoted" | "accepted" | "rejected",
+  { title: string; description: string; meta: string }
+> = {
+  quoted: {
+    title: "Request Supplier Quote",
+    description:
+      "Logs high-intent quote interest for this manufacturer in buyer telemetry and updates marketplace conversion metrics.",
+    meta: "POST /api/v1/procurement/feedback · quoted",
+  },
+  accepted: {
+    title: "Accept Ranked Match",
+    description:
+      "Confirms this supplier meets your RFQ requirements, recording positive match acceptance in procurement telemetry.",
+    meta: "POST /api/v1/procurement/feedback · accepted",
+  },
+  rejected: {
+    title: "Reject Ranked Match",
+    description:
+      "Flags this supplier as a poor fit for the current enquiry so offline analytics can calibrate future ranking weights.",
+    meta: "POST /api/v1/procurement/feedback · rejected",
+  },
+};
 
 const DEFAULT_WEIGHTS: Record<string, number> = {
   product: 0.15,
@@ -154,54 +267,68 @@ export default function ProcurementPage() {
           aria-label="Procurement workspace views"
           className="inline-flex items-center rounded-full border border-[#CFCAC0] bg-[#E2DED5] p-1 text-xs"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "assistant"}
-            onClick={() => setTab("assistant")}
-            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
-              tab === "assistant" ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
-            }`}
+          <InspectorTooltip
+            title="RFQ Assistant Workspace"
+            description="Submit English, Hindi, or Hinglish enquiries, answer slot clarifications, tune 7-factor weights, and score ranked Delhi NCR suppliers."
+            meta="View · Live Qualification Engine"
+            preferredSide="bottom"
           >
-            {tab === "assistant" ? (
-              <motion.span
-                layoutId="procurement-tab-pill"
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full bg-[#141413]"
-              />
-            ) : null}
-            <MessageSquare size={15} strokeWidth={1.75} className="relative z-10" />
-            <span className="relative z-10">RFQ Assistant</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "catalog"}
-            onClick={() => setTab("catalog")}
-            className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
-              tab === "catalog" ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
-            }`}
-          >
-            {tab === "catalog" ? (
-              <motion.span
-                layoutId="procurement-tab-pill"
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full bg-[#141413]"
-              />
-            ) : null}
-            <Building2 size={15} strokeWidth={1.75} className="relative z-10" />
-            <span className="relative z-10">NCR Supplier Directory</span>
-            <span
-              className={`relative z-10 rounded-full border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                tab === "catalog"
-                  ? "border-[#F5F3EE]/25 bg-[#F5F3EE]/15 text-[#F5F3EE]"
-                  : "border-[#CFCAC0] bg-[#F5F3EE] text-[#4A4945]"
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "assistant"}
+              onClick={() => setTab("assistant")}
+              className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                tab === "assistant" ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
               }`}
             >
-              {catalog.length}
-            </span>
-          </button>
+              {tab === "assistant" ? (
+                <motion.span
+                  layoutId="procurement-tab-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-[#141413]"
+                />
+              ) : null}
+              <MessageSquare size={15} strokeWidth={1.75} className="relative z-10" />
+              <span className="relative z-10">RFQ Assistant</span>
+            </button>
+          </InspectorTooltip>
+
+          <InspectorTooltip
+            title="NCR Supplier Directory"
+            description="Inspect all verified Delhi NCR manufacturers in the catalog—comparing MOQ bands, unit pricing, ready stock, and corridor serviceability."
+            meta={`Catalog · ${catalog.length} NCR Suppliers`}
+            preferredSide="bottom"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "catalog"}
+              onClick={() => setTab("catalog")}
+              className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                tab === "catalog" ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
+              }`}
+            >
+              {tab === "catalog" ? (
+                <motion.span
+                  layoutId="procurement-tab-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-[#141413]"
+                />
+              ) : null}
+              <Building2 size={15} strokeWidth={1.75} className="relative z-10" />
+              <span className="relative z-10">NCR Supplier Directory</span>
+              <span
+                className={`relative z-10 rounded-full border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  tab === "catalog"
+                    ? "border-[#F5F3EE]/25 bg-[#F5F3EE]/15 text-[#F5F3EE]"
+                    : "border-[#CFCAC0] bg-[#F5F3EE] text-[#4A4945]"
+                }`}
+              >
+                {catalog.length}
+              </span>
+            </button>
+          </InspectorTooltip>
         </div>
       </div>
 
@@ -226,14 +353,20 @@ export default function ProcurementPage() {
                     </h2>
                   </div>
                   {sessionId ? (
-                    <button
-                      type="button"
-                      onClick={resetConversation}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
+                    <InspectorTooltip
+                      title="Clear Multi-Turn Thread"
+                      description="Resets the active RFQ session, clears previous clarification turns, and wipes temporary quote feedback state."
+                      meta="Reset Local Thread"
                     >
-                      <RotateCcw size={14} strokeWidth={1.75} />
-                      <span>New enquiry</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={resetConversation}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
+                      >
+                        <RotateCcw size={14} strokeWidth={1.75} />
+                        <span>New enquiry</span>
+                      </button>
+                    </InspectorTooltip>
                   ) : null}
                 </div>
 
@@ -241,24 +374,30 @@ export default function ProcurementPage() {
                   {PRESET_PROMPTS.map((preset) => {
                     const isSelected = input.trim() === preset.text;
                     return (
-                      <motion.button
+                      <InspectorTooltip
                         key={preset.label}
-                        type="button"
-                        whileHover={{ y: -1 }}
-                        whileTap={{ scale: 0.98 }}
-                        transition={{ type: "spring", stiffness: 450, damping: 30 }}
-                        onClick={() => {
-                          setInput(preset.text);
-                          void runMatch(preset.text, true);
-                        }}
-                        className={`rounded-[4px] border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
-                          isSelected
-                            ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
-                            : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:bg-[#E2DED5] hover:text-[#141413]"
-                        }`}
+                        title={preset.tipTitle}
+                        description={preset.tipDesc}
+                        meta={preset.tipMeta}
                       >
-                        {preset.label}
-                      </motion.button>
+                        <motion.button
+                          type="button"
+                          whileHover={{ y: -1 }}
+                          whileTap={{ scale: 0.98 }}
+                          transition={{ type: "spring", stiffness: 450, damping: 30 }}
+                          onClick={() => {
+                            setInput(preset.text);
+                            void runMatch(preset.text, true);
+                          }}
+                          className={`rounded-[4px] border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                            isSelected
+                              ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
+                              : "border-[#CFCAC0] bg-[#EBE8E1] text-[#4A4945] hover:border-[#141413] hover:bg-[#E2DED5] hover:text-[#141413]"
+                          }`}
+                        >
+                          {preset.label}
+                        </motion.button>
+                      </InspectorTooltip>
                     );
                   })}
                 </div>
@@ -284,38 +423,54 @@ export default function ProcurementPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => void runMatch()}
-                    disabled={loading}
-                    className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
+                  <InspectorTooltip
+                    title={sessionId ? "Send Multi-Turn Follow-Up" : "Find Eligible NCR Suppliers"}
+                    description={
+                      sessionId
+                        ? "Merges this reply into the active RFQ thread to fill missing slots, adjust quantity or hub, and re-run hard eligibility and 7-factor ranking."
+                        : "Runs deterministic English/Hindi/Hinglish NLU slot extraction, enforces MOQ and NCR corridor serviceability, and ranks eligible manufacturers."
+                    }
+                    meta="POST /api/v1/procurement/match · Ctrl+Enter"
                   >
-                    {loading ? (
-                      <Loader2 size={15} strokeWidth={1.75} className="animate-spin" />
-                    ) : (
-                      <Send size={15} strokeWidth={1.75} />
-                    )}
-                    <span>
-                      {loading
-                        ? "Analyzing RFQ..."
-                        : sessionId
-                        ? "Send Follow-Up Reply"
-                        : "Find NCR Suppliers"}
-                    </span>
-                  </motion.button>
-
-                  {sessionId ? (
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.98 }}
-                      onClick={() => void runMatch(undefined, true)}
+                      onClick={() => void runMatch()}
                       disabled={loading}
-                      className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs disabled:opacity-50"
+                      className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
                     >
-                      <RotateCcw size={14} strokeWidth={1.75} />
-                      <span>Start Fresh</span>
+                      {loading ? (
+                        <Loader2 size={15} strokeWidth={1.75} className="animate-spin" />
+                      ) : (
+                        <Send size={15} strokeWidth={1.75} />
+                      )}
+                      <span>
+                        {loading
+                          ? "Analyzing RFQ..."
+                          : sessionId
+                          ? "Send Follow-Up Reply"
+                          : "Find NCR Suppliers"}
+                      </span>
                     </motion.button>
+                  </InspectorTooltip>
+
+                  {sessionId ? (
+                    <InspectorTooltip
+                      title="Run as Brand-New Session"
+                      description="Submits the current requirement text as Turn #1 in a fresh session instead of merging slots from prior clarification turns."
+                      meta="reset_session=true"
+                    >
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => void runMatch(undefined, true)}
+                        disabled={loading}
+                        className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs disabled:opacity-50"
+                      >
+                        <RotateCcw size={14} strokeWidth={1.75} />
+                        <span>Start Fresh</span>
+                      </motion.button>
+                    </InspectorTooltip>
                   ) : null}
                 </div>
 
@@ -371,70 +526,97 @@ export default function ProcurementPage() {
                       Tune trade-offs between unit price, stock certainty &amp; fulfilment history.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWeights(DEFAULT_WEIGHTS);
-                      if (result && turns.length > 0) {
-                        void runMatch(turns[turns.length - 1], false, DEFAULT_WEIGHTS);
-                      }
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
+                  <InspectorTooltip
+                    title="Reset Ranking Weights"
+                    description="Restores all 7 scoring sliders to balanced NCR defaults (availability 25%, product/price/delivery 15%, reliability 12%, quality 10%, response 8%) and re-ranks active results."
+                    meta="Restore Production Defaults"
+                    className="inline-flex shrink-0"
                   >
-                    <RotateCcw size={13} strokeWidth={1.75} />
-                    <span>Reset</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWeights(DEFAULT_WEIGHTS);
+                        if (result && turns.length > 0) {
+                          void runMatch(turns[turns.length - 1], false, DEFAULT_WEIGHTS);
+                        }
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
+                    >
+                      <RotateCcw size={13} strokeWidth={1.75} />
+                      <span>Reset</span>
+                    </button>
+                  </InspectorTooltip>
                 </div>
 
                 <div className="space-y-3 pt-1">
                   {Object.entries(weights).map(([key, val]) => {
                     const pct = Math.round((val / totalWeight) * 100);
+                    const tip = WEIGHT_TOOLTIPS[key] ?? {
+                      title: `${key} weight`,
+                      description: "Adjusts this factor's normalized share in the 7-factor supplier ranking score.",
+                      meta: "Normalized Weight",
+                    };
                     return (
-                      <div key={key} className="grid grid-cols-12 items-center gap-2.5 text-xs">
-                        <label
-                          htmlFor={`weight-${key}`}
-                          className="col-span-4 font-medium capitalize text-[#4A4945]"
-                        >
-                          {key}
-                        </label>
-                        <input
-                          id={`weight-${key}`}
-                          type="range"
-                          min="0"
-                          max="1"
-                          step="0.05"
-                          value={val}
-                          onChange={(e) =>
-                            setWeights((prev) => ({
-                              ...prev,
-                              [key]: parseFloat(e.target.value),
-                            }))
-                          }
-                          className="col-span-6"
-                        />
-                        <span
-                          className={`col-span-2 text-right font-mono text-[11px] font-semibold tabular-nums ${
-                            pct > 0 ? "text-[#141413]" : "text-[#74716B]"
-                          }`}
-                        >
-                          {pct}%
-                        </span>
-                      </div>
+                      <InspectorTooltip
+                        key={key}
+                        title={tip.title}
+                        description={tip.description}
+                        meta={`${tip.meta} · ${pct}%`}
+                        className="block w-full"
+                      >
+                        <div className="grid grid-cols-12 items-center gap-2.5 text-xs">
+                          <label
+                            htmlFor={`weight-${key}`}
+                            className="col-span-4 font-medium capitalize text-[#4A4945]"
+                          >
+                            {key}
+                          </label>
+                          <input
+                            id={`weight-${key}`}
+                            type="range"
+                            min="0"
+                            max="1"
+                            step="0.05"
+                            value={val}
+                            onChange={(e) =>
+                              setWeights((prev) => ({
+                                ...prev,
+                                [key]: parseFloat(e.target.value),
+                              }))
+                            }
+                            className="col-span-6"
+                          />
+                          <span
+                            className={`col-span-2 text-right font-mono text-[11px] font-semibold tabular-nums ${
+                              pct > 0 ? "text-[#141413]" : "text-[#74716B]"
+                            }`}
+                          >
+                            {pct}%
+                          </span>
+                        </div>
+                      </InspectorTooltip>
                     );
                   })}
                 </div>
 
                 {result ? (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.985 }}
-                    onClick={() => void runMatch("apply updated weights", false, weights)}
-                    disabled={loading}
-                    className="mf-btn-secondary inline-flex w-full items-center justify-center gap-2 py-2.5 text-xs font-medium disabled:opacity-50"
+                  <InspectorTooltip
+                    title="Re-Rank Active Shortlist"
+                    description="Applies your customized 7-factor priority weights immediately to the current eligible supplier pool without resetting your RFQ session."
+                    meta="Live Weighted Re-Score"
+                    className="flex w-full"
                   >
-                    <SlidersHorizontal size={14} strokeWidth={1.75} />
-                    <span>Re-Rank Suppliers With New Priorities</span>
-                  </motion.button>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => void runMatch("apply updated weights", false, weights)}
+                      disabled={loading}
+                      className="mf-btn-secondary inline-flex w-full items-center justify-center gap-2 py-2.5 text-xs font-medium disabled:opacity-50"
+                    >
+                      <SlidersHorizontal size={14} strokeWidth={1.75} />
+                      <span>Re-Rank Suppliers With New Priorities</span>
+                    </motion.button>
+                  </InspectorTooltip>
                 ) : null}
               </div>
             </div>
@@ -508,7 +690,8 @@ export default function ProcurementPage() {
                   className="space-y-5"
                 >
                   {/* 3-Stage Pipeline Indicator + Extracted Slots */}
-                  <div className="mf-panel space-y-4 p-5">
+                  <TiltSurface maxTilt={1.6} className="rounded-[6px]">
+                    <div className="mf-panel space-y-4 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
                         {[
@@ -649,7 +832,8 @@ export default function ProcurementPage() {
                         </motion.div>
                       ) : null}
                     </AnimatePresence>
-                  </div>
+                    </div>
+                  </TiltSurface>
 
                   {/* Ranked Supplier Shortlist */}
                   {result.matches.length > 0 ? (
@@ -771,19 +955,25 @@ export default function ProcurementPage() {
                                   </span>
                                 ))}
                               </div>
-                              <button
-                                type="button"
-                                aria-expanded={showBreakdown}
-                                onClick={() => setExpandedBreakdownId(showBreakdown ? null : m.id)}
-                                className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
+                              <InspectorTooltip
+                                title={showBreakdown ? "Hide Factor Breakdown" : "Inspect 7-Factor Score Math"}
+                                description="Reveals the exact weighted point contribution from product, availability, price, delivery, response, quality, and reliability summing to this supplier's /100 rank."
+                                meta="Explainable Composite Score"
                               >
-                                <span>{showBreakdown ? "Hide math" : "Score breakdown"}</span>
-                                {showBreakdown ? (
-                                  <ChevronUp size={15} strokeWidth={1.75} />
-                                ) : (
-                                  <ChevronDown size={15} strokeWidth={1.75} />
-                                )}
-                              </button>
+                                <button
+                                  type="button"
+                                  aria-expanded={showBreakdown}
+                                  onClick={() => setExpandedBreakdownId(showBreakdown ? null : m.id)}
+                                  className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#E0441A] transition-colors hover:text-[#C53611] focus-visible:outline-none focus-visible:underline"
+                                >
+                                  <span>{showBreakdown ? "Hide math" : "Score breakdown"}</span>
+                                  {showBreakdown ? (
+                                    <ChevronUp size={15} strokeWidth={1.75} />
+                                  ) : (
+                                    <ChevronDown size={15} strokeWidth={1.75} />
+                                  )}
+                                </button>
+                              </InspectorTooltip>
                             </div>
 
                             <AnimatePresence initial={false}>
@@ -816,6 +1006,7 @@ export default function ProcurementPage() {
                               <div className="flex flex-wrap gap-2">
                                 {(["quoted", "accepted", "rejected"] as const).map((action) => {
                                   const isSelected = currentFeedback === action;
+                                  const fbTip = FEEDBACK_TOOLTIPS[action];
                                   const activeStyle =
                                     action === "quoted"
                                       ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
@@ -823,18 +1014,24 @@ export default function ProcurementPage() {
                                       ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
                                       : "border-[#B91C1C]/35 bg-[#B91C1C]/10 text-[#B91C1C]";
                                   return (
-                                    <motion.button
+                                    <InspectorTooltip
                                       key={action}
-                                      type="button"
-                                      whileTap={{ scale: 0.97 }}
-                                      aria-pressed={isSelected}
-                                      onClick={() => void sendFeedback(m.id, action)}
-                                      className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
-                                        isSelected ? `border ${activeStyle}` : "mf-btn-secondary"
-                                      }`}
+                                      title={fbTip.title}
+                                      description={fbTip.description}
+                                      meta={fbTip.meta}
                                     >
-                                      {action === "quoted" ? "Request Quote" : action}
-                                    </motion.button>
+                                      <motion.button
+                                        type="button"
+                                        whileTap={{ scale: 0.97 }}
+                                        aria-pressed={isSelected}
+                                        onClick={() => void sendFeedback(m.id, action)}
+                                        className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
+                                          isSelected ? `border ${activeStyle}` : "mf-btn-secondary"
+                                        }`}
+                                      >
+                                        {action === "quoted" ? "Request Quote" : action}
+                                      </motion.button>
+                                    </InspectorTooltip>
                                   );
                                 })}
                               </div>
@@ -860,23 +1057,25 @@ export default function ProcurementPage() {
                   ) : null}
                 </motion.div>
               ) : (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28, ease: EASE_OUT }}
-                  className="mf-panel flex min-h-80 flex-col items-center justify-center p-8 text-center"
-                >
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/25 bg-[#E0441A]/10 px-3 py-1 font-mono text-xs font-medium text-[#E0441A]">
-                    <Package size={14} strokeWidth={1.75} />
-                    <span>Ready for RFQ</span>
-                  </div>
-                  <h3 className="mt-4 font-display text-lg font-bold text-[#141413]">
-                    Test a Delhi NCR Industrial Requirement
-                  </h3>
-                  <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#4A4945]">
-                    Select any preset chip on the left or write your own requirement in English, Hindi, or Hinglish to inspect multi-turn clarification, hard eligibility filtering, and weighted ranking.
-                  </p>
-                </motion.div>
+                <TiltSurface maxTilt={1.8} className="rounded-[6px]">
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, ease: EASE_OUT }}
+                    className="mf-panel flex min-h-80 flex-col items-center justify-center p-8 text-center"
+                  >
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/25 bg-[#E0441A]/10 px-3 py-1 font-mono text-xs font-medium text-[#E0441A]">
+                      <Package size={14} strokeWidth={1.75} />
+                      <span>Ready for RFQ</span>
+                    </div>
+                    <h3 className="mt-4 font-display text-lg font-bold text-[#141413]">
+                      Test a Delhi NCR Industrial Requirement
+                    </h3>
+                    <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#4A4945]">
+                      Select any preset chip on the left or write your own requirement in English, Hindi, or Hinglish to inspect multi-turn clarification, hard eligibility filtering, and weighted ranking.
+                    </p>
+                  </motion.div>
+                </TiltSurface>
               )}
             </div>
           </motion.div>

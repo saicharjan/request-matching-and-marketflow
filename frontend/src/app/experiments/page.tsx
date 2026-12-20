@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
+import { TiltSurface } from "@/components/TiltSurface";
 import { apiFetch } from "@/lib/api";
 import type { ExperimentCompareResponse, ScenarioConfig } from "@/lib/types";
 
@@ -173,19 +175,26 @@ export default function ExperimentsPage() {
               Both algorithms receive identical request timestamps, pickup coordinates, and fleet positions per seed.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void runComparison()}
-            disabled={loadingSim}
-            className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
+          <InspectorTooltip
+            title="Run Paired-Seed A/B Comparison"
+            description="Replays identical Delhi NCR arrival streams and initial fleet coordinates across both Greedy Nearest and Batched Bipartite for N seeds, reporting mean ± std deltas."
+            meta={`POST /api/v1/simulator/compare · ${numSeeds} Seeds`}
+            preferredSide="bottom"
           >
-            {loadingSim ? (
-              <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} />
-            ) : (
-              <Play className="size-3.5" strokeWidth={1.75} />
-            )}
-            <span>{loadingSim ? "Running Paired Seeds..." : `Run ${numSeeds}-Seed Comparison`}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => void runComparison()}
+              disabled={loadingSim}
+              className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
+            >
+              {loadingSim ? (
+                <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Play className="size-3.5" strokeWidth={1.75} />
+              )}
+              <span>{loadingSim ? "Running Paired Seeds..." : `Run ${numSeeds}-Seed Comparison`}</span>
+            </button>
+          </InspectorTooltip>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -193,46 +202,67 @@ export default function ExperimentsPage() {
             <label htmlFor="exp-scenario" className="text-xs font-medium text-[#4A4945]">
               NCR Scenario
             </label>
-            <select
-              id="exp-scenario"
-              value={scenarioId}
-              onChange={(e) => setScenarioId(e.target.value)}
-              className="mf-input mt-1.5 w-full px-3 py-2.5 text-xs font-medium"
+            <InspectorTooltip
+              title="Experiment Traffic Scenario"
+              description="Selects which Delhi NCR demand regime (steady load, hub spike, or supply shortage) both dispatch policies are benchmarked against."
+              meta="Controlled Demand Profile"
+              className="mt-1.5 block w-full"
             >
-              {scenarios.map((s) => (
-                <option key={s.id} value={s.id} className="bg-[#FBFAF7] text-[#141413]">
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              <select
+                id="exp-scenario"
+                value={scenarioId}
+                onChange={(e) => setScenarioId(e.target.value)}
+                className="mf-input w-full px-3 py-2.5 text-xs font-medium"
+              >
+                {scenarios.map((s) => (
+                  <option key={s.id} value={s.id} className="bg-[#FBFAF7] text-[#141413]">
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </InspectorTooltip>
           </div>
           <div>
             <label htmlFor="exp-batch-window" className="text-xs font-medium text-[#4A4945]">
               Batch Window (sec)
             </label>
-            <input
-              id="exp-batch-window"
-              type="number"
-              min="2"
-              max="30"
-              value={batchWindow}
-              onChange={(e) => setBatchWindow(parseInt(e.target.value, 10) || 8)}
-              className="mf-input mt-1.5 w-full px-3 py-2.5 font-mono text-xs tabular-nums"
-            />
+            <InspectorTooltip
+              title="Kuhn-Munkres Batch Window"
+              description="Sets the request accumulation horizon (2–30 seconds) used by Batched Bipartite matching during the paired comparison."
+              meta={`Batch Horizon · ${batchWindow}s`}
+              className="mt-1.5 block w-full"
+            >
+              <input
+                id="exp-batch-window"
+                type="number"
+                min="2"
+                max="30"
+                value={batchWindow}
+                onChange={(e) => setBatchWindow(parseInt(e.target.value, 10) || 8)}
+                className="mf-input w-full px-3 py-2.5 font-mono text-xs tabular-nums"
+              />
+            </InspectorTooltip>
           </div>
           <div>
             <label htmlFor="exp-num-seeds" className="text-xs font-medium text-[#4A4945]">
               Number of Paired Seeds
             </label>
-            <input
-              id="exp-num-seeds"
-              type="number"
-              min="1"
-              max="10"
-              value={numSeeds}
-              onChange={(e) => setNumSeeds(Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 5)))}
-              className="mf-input mt-1.5 w-full px-3 py-2.5 font-mono text-xs tabular-nums"
-            />
+            <InspectorTooltip
+              title="Paired Random Seed Count"
+              description="Runs seeds 42 through 42+(N-1) across both algorithms to separate true allocation gains from random arrival variance."
+              meta={`Seeds · 42–${42 + numSeeds - 1}`}
+              className="mt-1.5 block w-full"
+            >
+              <input
+                id="exp-num-seeds"
+                type="number"
+                min="1"
+                max="10"
+                value={numSeeds}
+                onChange={(e) => setNumSeeds(Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 5)))}
+                className="mf-input w-full px-3 py-2.5 font-mono text-xs tabular-nums"
+              />
+            </InspectorTooltip>
           </div>
         </div>
 
@@ -244,7 +274,8 @@ export default function ExperimentsPage() {
         ) : compareData ? (
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-4 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-5">
+              <TiltSurface maxTilt={1.5} className="h-full rounded-[4px]">
+                <div className="h-full space-y-4 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-xs font-semibold text-[#141413]">
@@ -311,9 +342,11 @@ export default function ExperimentsPage() {
                     );
                   })}
                 </div>
-              </div>
+                </div>
+              </TiltSurface>
 
-              <div className="space-y-4 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-5">
+              <TiltSurface maxTilt={1.5} className="h-full rounded-[4px]">
+                <div className="h-full space-y-4 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-xs font-semibold text-[#141413]">
@@ -368,7 +401,8 @@ export default function ExperimentsPage() {
                     );
                   })}
                 </div>
-              </div>
+                </div>
+              </TiltSurface>
             </div>
 
             <div className="overflow-x-auto">
@@ -440,15 +474,21 @@ export default function ExperimentsPage() {
               Tests Hindi, Hinglish, typos, metric-tonne conversions, mid-turn hub reversals, and regional/MOQ no-match diagnostics.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void runProcurementEval()}
-            disabled={loadingEval}
-            className="mf-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
+          <InspectorTooltip
+            title="Re-Run 25-Case Regression Suite"
+            description="Executes all 25 adversarial Delhi NCR buyer profiles (Hindi, Hinglish, typos, tonne-to-kg conversion, hub flips, and MOQ/coverage blockers) against live Engine 01."
+            meta="POST /api/v1/procurement/evaluate"
           >
-            <RefreshCw className={`size-3.5 ${loadingEval ? "animate-spin" : ""}`} strokeWidth={1.75} />
-            <span>{loadingEval ? "Evaluating..." : "Re-Run 25-Case Suite"}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => void runProcurementEval()}
+              disabled={loadingEval}
+              className="mf-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
+            >
+              <RefreshCw className={`size-3.5 ${loadingEval ? "animate-spin" : ""}`} strokeWidth={1.75} />
+              <span>{loadingEval ? "Evaluating..." : "Re-Run 25-Case Suite"}</span>
+            </button>
+          </InspectorTooltip>
         </div>
 
         {loadingInitial && !evalReport ? (
@@ -460,38 +500,46 @@ export default function ExperimentsPage() {
         ) : evalReport ? (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-                  Slot Extraction Accuracy
+              <TiltSurface maxTilt={2.5} className="h-full rounded-[4px]">
+                <div className="h-full rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                    Slot Extraction Accuracy
+                  </div>
+                  <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#166534]">
+                    <AnimatedNumber value={evalReport.extraction_accuracy * 100} decimals={1} suffix="%" />
+                  </div>
                 </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#166534]">
-                  <AnimatedNumber value={evalReport.extraction_accuracy * 100} decimals={1} suffix="%" />
+              </TiltSurface>
+              <TiltSurface maxTilt={2.5} className="h-full rounded-[4px]">
+                <div className="h-full rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                    Recall@5
+                  </div>
+                  <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#166534]">
+                    <AnimatedNumber value={evalReport.recall_at_5 * 100} decimals={1} suffix="%" />
+                  </div>
                 </div>
-              </div>
-              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-                  Recall@5
+              </TiltSurface>
+              <TiltSurface maxTilt={2.5} className="h-full rounded-[4px]">
+                <div className="h-full rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                    p95 Parse Latency
+                  </div>
+                  <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#141413]">
+                    {evalReport.p95_latency_ms} ms
+                  </div>
                 </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#166534]">
-                  <AnimatedNumber value={evalReport.recall_at_5 * 100} decimals={1} suffix="%" />
+              </TiltSurface>
+              <TiltSurface maxTilt={2.5} className="h-full rounded-[4px]">
+                <div className="h-full rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                    Adversarial Blockers Caught
+                  </div>
+                  <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#E0441A]">
+                    {(evalReport.unsuccessful_match_rate * 100).toFixed(0)}%
+                  </div>
                 </div>
-              </div>
-              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-                  p95 Parse Latency
-                </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#141413]">
-                  {evalReport.p95_latency_ms} ms
-                </div>
-              </div>
-              <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1]/75 p-4">
-                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-                  Adversarial Blockers Caught
-                </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[#E0441A]">
-                  {(evalReport.unsuccessful_match_rate * 100).toFixed(0)}%
-                </div>
-              </div>
+              </TiltSurface>
             </div>
 
             <div className="overflow-x-auto">

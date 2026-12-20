@@ -86,6 +86,10 @@ export function drive(
 
 export function resetScrollForRoute() {
   if (typeof window === "undefined") return;
+  if (window.location.hash) {
+    lenisInstance?.resize();
+    return;
+  }
   if (lenisInstance) {
     lenisInstance.scrollTo(0, { immediate: true });
     lenisInstance.resize();

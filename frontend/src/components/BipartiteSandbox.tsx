@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { RotateCcw, Shuffle, Zap } from "lucide-react";
 import { useMemo, useRef, useState, type PointerEvent } from "react";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
 
 type NodePoint = {
   id: string;
@@ -204,59 +205,86 @@ export function BipartiteSandbox() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-full border border-[#A9A396] bg-[#EBE8E1] p-0.5 font-mono text-[11px]">
-            <button
-              type="button"
-              onClick={() => setMode("batched")}
-              className={`rounded-full px-3 py-1 font-semibold transition ${
-                mode === "batched"
-                  ? "bg-[#141413] text-[#F5F3EE]"
-                  : "text-[#4A4945] hover:text-[#141413]"
-              }`}
+            <InspectorTooltip
+              title="Kuhn-Munkres Global Optimal"
+              description="Solves the full 6×6 assignment matrix simultaneously to minimize total fleet travel distance across every order at once."
+              meta="Hungarian O(n³)"
             >
-              Kuhn-Munkres Optimal
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("greedy")}
-              className={`rounded-full px-3 py-1 font-semibold transition ${
-                mode === "greedy"
-                  ? "bg-[#E0441A] text-white"
-                  : "text-[#4A4945] hover:text-[#141413]"
-              }`}
+              <button
+                type="button"
+                onClick={() => setMode("batched")}
+                className={`rounded-full px-3 py-1 font-semibold transition ${
+                  mode === "batched"
+                    ? "bg-[#141413] text-[#F5F3EE]"
+                    : "text-[#4A4945] hover:text-[#141413]"
+                }`}
+              >
+                Kuhn-Munkres Optimal
+              </button>
+            </InspectorTooltip>
+            <InspectorTooltip
+              title="Greedy Nearest Neighbor"
+              description="Matches orders O1 through O6 one by one to whichever van happens to be closest at that instant—often stranding O5/O6 with long deadhead legs."
+              meta="Myopic Arrival Order"
             >
-              Greedy Nearest
-            </button>
+              <button
+                type="button"
+                onClick={() => setMode("greedy")}
+                className={`rounded-full px-3 py-1 font-semibold transition ${
+                  mode === "greedy"
+                    ? "bg-[#E0441A] text-white"
+                    : "text-[#4A4945] hover:text-[#141413]"
+                }`}
+              >
+                Greedy Nearest
+              </button>
+            </InspectorTooltip>
           </div>
 
-          <button
-            type="button"
-            onClick={triggerSurgeCluster}
-            className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] text-[#4A4945] transition hover:border-[#141413] hover:text-[#141413]"
-            title="Load Connaught Place Surge Cluster"
+          <InspectorTooltip
+            title="Connaught Place Surge Preset"
+            description="Clusters three simultaneous orders in Central Delhi while spreading vans across outer hubs to show greedy cross-city stranding."
+            meta="Asymmetric Surge Trap"
           >
-            <Zap className="size-3" />
-            CP Surge
-          </button>
-          <button
-            type="button"
-            onClick={randomizeLayout}
-            className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] text-[#4A4945] transition hover:border-[#141413] hover:text-[#141413]"
-            title="Shuffle fleet and order coordinates"
+            <button
+              type="button"
+              onClick={triggerSurgeCluster}
+              className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] text-[#4A4945] transition hover:border-[#141413] hover:text-[#141413]"
+            >
+              <Zap className="size-3" />
+              CP Surge
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Randomize Fleet & Orders"
+            description="Generates a fresh random geometry of 6 delivery vans and 6 orders so you can verify Kuhn-Munkres never loses to Greedy."
+            meta="Monte Carlo Test"
           >
-            <Shuffle className="size-3" />
-            Shuffle
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setOrders(SURGE_ORDERS);
-              setVans(SURGE_VANS);
-            }}
-            className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] text-[#4A4945] transition hover:border-[#141413] hover:text-[#141413]"
-            title="Reset positions"
+            <button
+              type="button"
+              onClick={randomizeLayout}
+              className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] text-[#4A4945] transition hover:border-[#141413] hover:text-[#141413]"
+            >
+              <Shuffle className="size-3" />
+              Shuffle
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Reset Schematic"
+            description="Restores the default Delhi NCR asymmetric demonstration coordinates."
+            meta="Reset"
           >
-            <RotateCcw className="size-3" />
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOrders(SURGE_ORDERS);
+                setVans(SURGE_VANS);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] text-[#4A4945] transition hover:border-[#141413] hover:text-[#141413]"
+            >
+              <RotateCcw className="size-3" />
+            </button>
+          </InspectorTooltip>
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import { AlertCircle, ArrowRight, ArrowUpRight, BarChart3, RefreshCw, Shield } f
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
 import { MetricCard } from "@/components/MetricCard";
 import { isAdminAuthenticated } from "@/lib/admin";
 import { apiFetch } from "@/lib/api";
@@ -158,23 +159,37 @@ export default function AnalyticsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void refreshAll()}
-            disabled={refreshing}
-            className="mf-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
+          <InspectorTooltip
+            title="Refresh Public Benchmarks"
+            description="Re-fetches aggregate Delhi NCR procurement benchmark metrics and baseline plus session-local dispatch runs with zero customer PII."
+            meta="GET /procurement/analytics + /simulator/runs"
+            preferredSide="bottom"
           >
-            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} strokeWidth={1.75} />
-            <span>{refreshing ? "Refreshing..." : "Refresh Benchmarks"}</span>
-          </button>
-          <Link
-            href="/admin"
-            className="mf-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
+            <button
+              type="button"
+              onClick={() => void refreshAll()}
+              disabled={refreshing}
+              className="mf-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-50"
+            >
+              <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} strokeWidth={1.75} />
+              <span>{refreshing ? "Refreshing..." : "Refresh Benchmarks"}</span>
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Owner Telemetry Console"
+            description="Opens the restricted administrator console where verified platform owners view buyer logs and export signed telemetry JSON or CSV."
+            meta="Protected Route · /admin"
+            preferredSide="bottom"
           >
-            <Shield className="size-3.5" strokeWidth={1.75} />
-            <span>{isAdmin ? "Open Admin Console" : "Admin Sign-In for Export"}</span>
-            <ArrowRight className="size-3.5" strokeWidth={1.75} />
-          </Link>
+            <Link
+              href="/admin"
+              className="mf-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs"
+            >
+              <Shield className="size-3.5" strokeWidth={1.75} />
+              <span>{isAdmin ? "Open Admin Console" : "Admin Sign-In for Export"}</span>
+              <ArrowRight className="size-3.5" strokeWidth={1.75} />
+            </Link>
+          </InspectorTooltip>
         </div>
       </div>
 
@@ -256,13 +271,19 @@ export default function AnalyticsPage() {
               Baseline seed-42 benchmarks plus any simulations run in your current browser session.
             </p>
           </div>
-          <Link
-            href="/dispatch"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/35 bg-[#E0441A]/10 px-3.5 py-1.5 text-xs font-semibold text-[#E0441A] transition-colors hover:border-[#E0441A] hover:bg-[#E0441A] hover:text-white"
+          <InspectorTooltip
+            title="Launch Dispatch Simulator"
+            description="Opens the 60-minute Delhi NCR simulator; any runs you execute appear immediately in this public benchmark table for your browser session."
+            meta="Route · /dispatch"
           >
-            <span>Run New NCR Scenario</span>
-            <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
-          </Link>
+            <Link
+              href="/dispatch"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/35 bg-[#E0441A]/10 px-3.5 py-1.5 text-xs font-semibold text-[#E0441A] transition-colors hover:border-[#E0441A] hover:bg-[#E0441A] hover:text-white"
+            >
+              <span>Run New NCR Scenario</span>
+              <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
+            </Link>
+          </InspectorTooltip>
         </div>
 
         {loading && runs.length === 0 ? (

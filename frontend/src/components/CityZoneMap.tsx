@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type maplibregl from "maplibre-gl";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
 import type { ZoneInfo, ZoneMetric } from "@/lib/types";
 
 type PartnerPin = {
@@ -749,63 +750,97 @@ export function CityZoneMap({
       <div className="pointer-events-none absolute left-3 top-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-1.5">
           <div className="inline-flex items-center rounded-[4px] border border-white/15 bg-[#141413]/90 p-0.5 text-[11px] font-medium text-[#CFCAC0] backdrop-blur-md">
-            {(["satellite", "dark", "street"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setBasemap(m)}
-                className={`rounded-[3px] px-2.5 py-1 capitalize transition ${
-                  basemap === m
-                    ? "bg-[#EBE8E1] text-[#141413] font-semibold"
-                    : "text-[#CFCAC0] hover:text-white"
-                }`}
-              >
-                {m}
-              </button>
+            {(
+              [
+                ["satellite", "Satellite Imagery", "Real Esri World Imagery overhead photography with highway & locality labels."],
+                ["dark", "Dark Vector Map", "High-contrast matte dark cartography for inspecting overlapping route density."],
+                ["street", "Street Cartography", "Crisp daytime street map showing arterial road names across Delhi NCR."],
+              ] as const
+            ).map(([m, tipTitle, tipDesc]) => (
+              <InspectorTooltip key={m} title={tipTitle} description={tipDesc} meta="MapLibre Basemap" preferredSide="bottom">
+                <button
+                  type="button"
+                  onClick={() => setBasemap(m)}
+                  className={`rounded-[3px] px-2.5 py-1 capitalize transition ${
+                    basemap === m
+                      ? "bg-[#EBE8E1] text-[#141413] font-semibold"
+                      : "text-[#CFCAC0] hover:text-white"
+                  }`}
+                >
+                  {m}
+                </button>
+              </InspectorTooltip>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={toggle3D}
-            className={`rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold backdrop-blur-md transition ${
-              is3D
-                ? "border-[#E0441A] bg-[#E0441A] text-white"
-                : "border-white/15 bg-[#141413]/90 text-[#CFCAC0] hover:text-white"
-            }`}
-            title="Toggle 3D perspective & hub extrusion"
+          <InspectorTooltip
+            title={is3D ? "Switch to 2D Top-Down Plan" : "Enable 3D Satellite Perspective"}
+            description="Tilts the MapLibre camera to 46° pitch so 3D extruded hub load towers rise directly above Delhi NCR satellite imagery."
+            meta="3D Extrusion Toggle"
+            preferredSide="bottom"
           >
-            {is3D ? "3D Tilt" : "2D Flat"}
-          </button>
+            <button
+              type="button"
+              onClick={toggle3D}
+              className={`rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold backdrop-blur-md transition ${
+                is3D
+                  ? "border-[#E0441A] bg-[#E0441A] text-white"
+                  : "border-white/15 bg-[#141413]/90 text-[#CFCAC0] hover:text-white"
+              }`}
+            >
+              {is3D ? "3D Tilt" : "2D Flat"}
+            </button>
+          </InspectorTooltip>
         </div>
 
         <div className="pointer-events-auto inline-flex items-center gap-1 rounded-[4px] border border-white/15 bg-[#141413]/90 px-2 py-1 text-[11px] font-medium text-[#CFCAC0] backdrop-blur-md">
-          <button
-            type="button"
-            onClick={() => setShowHubs((v) => !v)}
-            className={`rounded px-2 py-0.5 transition ${
-              showHubs ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
-            }`}
+          <InspectorTooltip
+            title="Toggle NCR Hub Catchments"
+            description="Shows or hides the 6 geodesic industrial hub polygons, 3D extruded load columns, and corridor links."
+            meta="GeoJSON Layer"
+            preferredSide="bottom"
           >
-            Hubs
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowRoutes((v) => !v)}
-            className={`rounded px-2 py-0.5 transition ${
-              showRoutes ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
-            }`}
+            <button
+              type="button"
+              onClick={() => setShowHubs((v) => !v)}
+              className={`rounded px-2 py-0.5 transition ${
+                showHubs ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Hubs
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Toggle Active Dispatch Vectors"
+            description="Shows or hides matched pickup routes, loaded delivery trips, and bonus repositioning lines."
+            meta={`${activeRouteCount} Active Vectors`}
+            preferredSide="bottom"
           >
-            Routes ({activeRouteCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowFleet((v) => !v)}
-            className={`rounded px-2 py-0.5 transition ${
-              showFleet ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
-            }`}
+            <button
+              type="button"
+              onClick={() => setShowRoutes((v) => !v)}
+              className={`rounded px-2 py-0.5 transition ${
+                showRoutes ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Routes ({activeRouteCount})
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Toggle Live Vehicle Fleet"
+            description="Shows or hides individual interpolated delivery partner vehicles and waiting pickup pins."
+            meta={`${partners.length} Online Vehicles`}
+            preferredSide="bottom"
           >
-            Fleet ({partners.length})
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowFleet((v) => !v)}
+              className={`rounded px-2 py-0.5 transition ${
+                showFleet ? "bg-white/15 text-white" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Fleet ({partners.length})
+            </button>
+          </InspectorTooltip>
         </div>
       </div>
 

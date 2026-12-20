@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
 import { MagneticButton } from "@/components/MagneticButton";
 import {
   clamp,
@@ -155,12 +156,24 @@ export function NcrEditorialHero() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <MagneticButton href="/procurement" variant="primary">
-                Launch B2B RFQ Matcher
-              </MagneticButton>
-              <MagneticButton href="/dispatch" variant="ghost">
-                Open 3D NCR Dispatch
-              </MagneticButton>
+              <InspectorTooltip
+                title="Module 1 · B2B RFQ Matcher"
+                description="Type an English, Hindi, or Hinglish industrial requirement and inspect live slot extraction, MOQ eligibility filtering, and 7-weight supplier ranking."
+                meta="Route: /procurement"
+              >
+                <MagneticButton href="/procurement" variant="primary">
+                  Launch B2B RFQ Matcher
+                </MagneticButton>
+              </InspectorTooltip>
+              <InspectorTooltip
+                title="Module 2 · 3D NCR Dispatch Simulator"
+                description="Simulate 60 minutes of Delhi NCR delivery demand across 6 hubs comparing Greedy Nearest vs. 8-second Kuhn-Munkres batching on real satellite imagery."
+                meta="Route: /dispatch"
+              >
+                <MagneticButton href="/dispatch" variant="ghost">
+                  Open 3D NCR Dispatch
+                </MagneticButton>
+              </InspectorTooltip>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#141413]/20 pt-5 font-mono text-xs text-[#353431]">
@@ -209,14 +222,20 @@ export function NcrEditorialHero() {
                 SYS · B2B RFQ ENGINE + KUHN-MUNKRES DISPATCHER
               </span>
             </span>
-            <button
-              type="button"
-              onClick={() => scrollToTarget("#solver-sandbox")}
-              className="inline-flex shrink-0 items-center gap-1.5 text-[#EBE8E1] transition hover:text-[#E0441A]"
+            <InspectorTooltip
+              title="Jump to 3D Maquette"
+              description="Smoothly scroll down to inspect the interactive 3D daylight architectural scale model of Delhi NCR with moving delivery vans and exploded cutaway."
+              meta="3D PBR Studio"
             >
-              <span>Solver Blueprint</span>
-              <ChevronDown className="size-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={() => scrollToTarget("#maquette-3d")}
+                className="inline-flex shrink-0 items-center gap-1.5 text-[#EBE8E1] transition hover:text-[#E0441A]"
+              >
+                <span>Inspect 3D Maquette</span>
+                <ChevronDown className="size-3.5" />
+              </button>
+            </InspectorTooltip>
           </div>
           <div className="h-[2px] w-full bg-white/10">
             <div

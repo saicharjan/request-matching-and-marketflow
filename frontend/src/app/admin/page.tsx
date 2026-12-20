@@ -17,6 +17,8 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { InspectorTooltip } from "@/components/InspectorTooltip";
+import { TiltSurface } from "@/components/TiltSurface";
 import {
   adminFetch,
   clearAdminSession,
@@ -229,9 +231,36 @@ export default function AdminConsolePage() {
     : [];
 
   const tabs = [
-    { id: "searches" as const, label: "RFQ Search & Blocker Log", count: searchRows.length, icon: Search },
-    { id: "customers" as const, label: "Signed-Up Customers", count: data?.central_customers.length ?? 0, icon: Users },
-    { id: "feedback" as const, label: "Supplier Feedback", count: feedbackRows.length, icon: MessageSquare },
+    {
+      id: "searches" as const,
+      label: "RFQ Search & Blocker Log",
+      count: searchRows.length,
+      icon: Search,
+      tipTitle: "RFQ Searches & Blocker Stream",
+      tipDesc:
+        "Inspect every buyer query captured across Delhi NCR, including visitor/email attribution, match status, shortlisted IDs, and MOQ or coverage blocker diagnostics.",
+      tipMeta: "Tab 1 · Match & Diagnostic Telemetry",
+    },
+    {
+      id: "customers" as const,
+      label: "Signed-Up Customers",
+      count: data?.central_customers.length ?? 0,
+      icon: Users,
+      tipTitle: "Registered Customers Directory",
+      tipDesc:
+        "Browse verified buyer accounts synced from Supabase Auth with full name, work email, industrial unit, role, and join timestamp.",
+      tipMeta: "Tab 2 · Supabase Customer Roster",
+    },
+    {
+      id: "feedback" as const,
+      label: "Supplier Feedback",
+      count: feedbackRows.length,
+      icon: MessageSquare,
+      tipTitle: "Buyer Feedback Events",
+      tipDesc:
+        "Review chronological Request Quote, Accept, and Reject clicks per supplier ID to audit shortlist conversion and ranking quality.",
+      tipMeta: "Tab 3 · Conversion & Rejection Log",
+    },
   ];
 
   if (!authed) {
@@ -301,14 +330,21 @@ export default function AdminConsolePage() {
               </div>
             ) : null}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="mf-btn-primary inline-flex w-full items-center justify-center gap-2 py-2.5 text-xs disabled:opacity-50"
+            <InspectorTooltip
+              title="Verify Admin Credentials"
+              description="Exchanges MARKETFLOW_ADMIN_KEY with the backend to issue a signed admin session token unlocking restricted telemetry logs and exports."
+              meta="POST /api/v1/admin/login · Signed Token"
+              className="flex w-full"
             >
-              {loading ? <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} /> : null}
-              <span>{loading ? "Verifying Credentials..." : "Unlock Admin Console"}</span>
-            </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="mf-btn-primary inline-flex w-full items-center justify-center gap-2 py-2.5 text-xs disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} /> : null}
+                <span>{loading ? "Verifying Credentials..." : "Unlock Admin Console"}</span>
+              </button>
+            </InspectorTooltip>
           </form>
         </div>
       </motion.div>
@@ -334,44 +370,72 @@ export default function AdminConsolePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void downloadVerifiedTelemetryJson()}
-            disabled={exportingJson}
-            className="mf-btn-accent inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-50"
+          <InspectorTooltip
+            title="Download Verified Telemetry JSON"
+            description="Re-validates your signed admin token against FastAPI, pulls a fresh complete telemetry snapshot (customers, RFQs, feedback, runs), and downloads structured JSON."
+            meta="Verified Export · GET /api/v1/telemetry/export"
+            preferredSide="bottom"
           >
-            {exportingJson ? (
-              <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} />
-            ) : (
-              <Download className="size-3.5" strokeWidth={1.75} />
-            )}
-            <span>Download Full Telemetry JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={downloadCustomersCsv}
-            className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+            <button
+              type="button"
+              onClick={() => void downloadVerifiedTelemetryJson()}
+              disabled={exportingJson}
+              className="mf-btn-accent inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-50"
+            >
+              {exportingJson ? (
+                <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Download className="size-3.5" strokeWidth={1.75} />
+              )}
+              <span>Download Full Telemetry JSON</span>
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Export Registered Customers CSV"
+            description="Fetches a fresh server-verified customer roster and downloads a spreadsheet-ready CSV with formula-injection neutralization on every cell."
+            meta="Formula-Safe CSV · Supabase Customers"
+            preferredSide="bottom"
           >
-            <FileSpreadsheet className="size-3.5" strokeWidth={1.75} />
-            <span>Export Customers CSV</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void loadDashboard()}
-            disabled={loading}
-            className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
+            <button
+              type="button"
+              onClick={downloadCustomersCsv}
+              className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+            >
+              <FileSpreadsheet className="size-3.5" strokeWidth={1.75} />
+              <span>Export Customers CSV</span>
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Refresh Live Telemetry"
+            description="Queries the backend for the newest Supabase customers, incoming buyer RFQ searches, and supplier feedback actions without re-entering credentials."
+            meta="GET /api/v1/telemetry/export"
+            preferredSide="bottom"
           >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/30 bg-[#B91C1C]/10 px-3.5 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white"
+            <button
+              type="button"
+              onClick={() => void loadDashboard()}
+              disabled={loading}
+              className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
+            >
+              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
+              <span>Refresh</span>
+            </button>
+          </InspectorTooltip>
+          <InspectorTooltip
+            title="Lock Admin Console"
+            description="Immediately clears your signed admin session token from browser storage and hides all restricted telemetry tables and export controls."
+            meta="Revoke Local Admin Session"
+            preferredSide="bottom"
           >
-            <Lock className="size-3.5" strokeWidth={1.75} />
-            <span>Lock Admin</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/30 bg-[#B91C1C]/10 px-3.5 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white"
+            >
+              <Lock className="size-3.5" strokeWidth={1.75} />
+              <span>Lock Admin</span>
+            </button>
+          </InspectorTooltip>
         </div>
       </div>
 
@@ -388,45 +452,53 @@ export default function AdminConsolePage() {
       {/* Admin Health & Storage KPIs */}
       {data ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="mf-panel mf-panel-interactive p-4">
-            <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-              <span>Database Link</span>
-              <Database className="size-4 text-[#166534]" strokeWidth={1.75} />
+          <TiltSurface maxTilt={2.5} className="h-full rounded-[6px]">
+            <div className="mf-panel mf-panel-interactive h-full p-4">
+              <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                <span>Database Link</span>
+                <Database className="size-4 text-[#166534]" strokeWidth={1.75} />
+              </div>
+              <div className="mt-2 font-mono text-lg font-semibold text-[#166534]">
+                {data.supabase?.reachable ? "Supabase Connected" : data.storage_mode}
+              </div>
+              <div className="mt-1.5 text-xs text-[#4A4945]">
+                {data.supabase?.detail ?? "Local JSONL + memory"}
+              </div>
             </div>
-            <div className="mt-2 font-mono text-lg font-semibold text-[#166534]">
-              {data.supabase?.reachable ? "Supabase Connected" : data.storage_mode}
+          </TiltSurface>
+          <TiltSurface maxTilt={2.5} className="h-full rounded-[6px]">
+            <div className="mf-panel mf-panel-interactive h-full p-4">
+              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                Registered Customers
+              </div>
+              <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#141413]">
+                {data.central_customers.length}
+              </div>
+              <div className="mt-2 text-xs text-[#4A4945]">Synced from Supabase Auth</div>
             </div>
-            <div className="mt-1.5 text-xs text-[#4A4945]">
-              {data.supabase?.detail ?? "Local JSONL + memory"}
+          </TiltSurface>
+          <TiltSurface maxTilt={2.5} className="h-full rounded-[6px]">
+            <div className="mf-panel mf-panel-interactive h-full p-4">
+              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                Captured RFQ Searches
+              </div>
+              <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#E0441A]">
+                {searchRows.length}
+              </div>
+              <div className="mt-2 text-xs text-[#4A4945]">Includes clarifications &amp; blockers</div>
             </div>
-          </div>
-          <div className="mf-panel mf-panel-interactive p-4">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-              Registered Customers
+          </TiltSurface>
+          <TiltSurface maxTilt={2.5} className="h-full rounded-[6px]">
+            <div className="mf-panel mf-panel-interactive h-full p-4">
+              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
+                Supplier Quote Actions
+              </div>
+              <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#B45309]">
+                {feedbackRows.length}
+              </div>
+              <div className="mt-2 text-xs text-[#4A4945]">Quoted / accepted / rejected</div>
             </div>
-            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#141413]">
-              {data.central_customers.length}
-            </div>
-            <div className="mt-2 text-xs text-[#4A4945]">Synced from Supabase Auth</div>
-          </div>
-          <div className="mf-panel mf-panel-interactive p-4">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-              Captured RFQ Searches
-            </div>
-            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#E0441A]">
-              {searchRows.length}
-            </div>
-            <div className="mt-2 text-xs text-[#4A4945]">Includes clarifications &amp; blockers</div>
-          </div>
-          <div className="mf-panel mf-panel-interactive p-4">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#74716B]">
-              Supplier Quote Actions
-            </div>
-            <div className="mt-2 font-mono text-[26px] leading-none font-semibold tabular-nums text-[#B45309]">
-              {feedbackRows.length}
-            </div>
-            <div className="mt-2 text-xs text-[#4A4945]">Quoted / accepted / rejected</div>
-          </div>
+          </TiltSurface>
         </div>
       ) : null}
 
@@ -441,35 +513,41 @@ export default function AdminConsolePage() {
             const active = activeTab === tab.id;
             const Icon = tab.icon;
             return (
-              <button
+              <InspectorTooltip
                 key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative inline-flex items-center gap-2 px-4 py-3 text-xs font-medium transition-colors ${
-                  active ? "font-semibold text-[#141413]" : "text-[#74716B] hover:text-[#141413]"
-                }`}
+                title={tab.tipTitle}
+                description={tab.tipDesc}
+                meta={tab.tipMeta}
               >
-                <Icon className="size-3.5" strokeWidth={1.75} />
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
-                    active
-                      ? "bg-[#E0441A]/12 text-[#E0441A]"
-                      : "bg-[#E2DED5] text-[#74716B]"
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative inline-flex items-center gap-2 px-4 py-3 text-xs font-medium transition-colors ${
+                    active ? "font-semibold text-[#141413]" : "text-[#74716B] hover:text-[#141413]"
                   }`}
                 >
-                  {tab.count}
-                </span>
-                {active ? (
-                  <motion.span
-                    layoutId="admin-tab-underline"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-x-2 -bottom-[1px] h-[2px] bg-[#E0441A]"
-                  />
-                ) : null}
-              </button>
+                  <Icon className="size-3.5" strokeWidth={1.75} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                      active
+                        ? "bg-[#E0441A]/12 text-[#E0441A]"
+                        : "bg-[#E2DED5] text-[#74716B]"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                  {active ? (
+                    <motion.span
+                      layoutId="admin-tab-underline"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-x-2 -bottom-[1px] h-[2px] bg-[#E0441A]"
+                    />
+                  ) : null}
+                </button>
+              </InspectorTooltip>
             );
           })}
         </div>
