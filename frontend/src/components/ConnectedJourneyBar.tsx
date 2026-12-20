@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowRight, BarChart3, FlaskConical, MapPin, PackageCheck, X } from "lucide-react";
+import {
+  ArrowRight,
+  BarChart3,
+  FlaskConical,
+  MapPin,
+  PackageCheck,
+  Store,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,26 +26,33 @@ const STAGES = [
   {
     step: "01",
     href: "/procurement",
-    label: "RFQ Qualification",
+    label: "Buyer RFQ",
     icon: PackageCheck,
-    tip: "Qualify English, Hindi, or Hinglish buyer demand, verify MOQ/hub eligibility, and pick a supplier to hand off into NCR Dispatch.",
+    tip: "Qualify English, Hindi, or Hinglish buyer demand, review masked NCR matches, and open an on-platform Deal Room.",
   },
   {
     step: "02",
-    href: "/dispatch",
-    label: "3D NCR Dispatch",
-    icon: MapPin,
-    tip: "Simulate live vehicle pickup routing across Delhi NCR's 6 hubs for your matched order and compare Greedy vs. Kuhn-Munkres batching.",
+    href: "/seller",
+    label: "Seller Quote & Escrow",
+    icon: Store,
+    tip: "List live Delhi NCR industrial SKUs, answer masked buyer RFQs with binding quotes, and advance Escrow-locked orders.",
   },
   {
     step: "03",
+    href: "/dispatch",
+    label: "3D NCR Dispatch",
+    icon: MapPin,
+    tip: "Simulate live vehicle pickup routing across Delhi NCR's 6 hubs for your verified order and compare Greedy vs. Kuhn-Munkres batching.",
+  },
+  {
+    step: "04",
     href: "/experiments",
     label: "Paired A/B Lab",
     icon: FlaskConical,
     tip: "Stress-test your active dispatch scenario across 5 identical random seeds and verify all 25 multilingual NLU edge cases.",
   },
   {
-    step: "04",
+    step: "05",
     href: "/analytics",
     label: "Live Benchmarks",
     icon: BarChart3,
@@ -60,8 +75,8 @@ export function ConnectedJourneyBar() {
     return () => window.removeEventListener("marketflow-workflow-changed", sync);
   }, [pathname]);
 
-  const showBar = ["/procurement", "/dispatch", "/experiments", "/analytics"].some((p) =>
-    pathname.startsWith(p)
+  const showBar = ["/procurement", "/seller", "/dispatch", "/experiments", "/analytics"].some(
+    (p) => pathname.startsWith(p)
   );
   if (!showBar) return null;
 

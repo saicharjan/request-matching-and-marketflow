@@ -14,6 +14,8 @@ type NoneOrString = string | null;
 export type SupplierMatch = {
   id: string;
   name: string;
+  masked_name?: string;
+  is_live_seller?: boolean;
   city: string;
   product_name: string;
   specs: string[];
@@ -47,6 +49,8 @@ export type MatchResponse = {
 export type CatalogSupplier = {
   id: string;
   name: string;
+  masked_name?: string;
+  is_live_seller?: boolean;
   product: string;
   product_name: string;
   specs: string[];
@@ -61,6 +65,71 @@ export type CatalogSupplier = {
   response_probability: number;
   quality: number;
   reliability: number;
+  observed_quotes?: number;
+  observed_fulfilments?: number;
+  avg_response_seconds?: number | null;
+};
+
+export type SellerListing = CatalogSupplier & {
+  masked_code: string;
+  updated_at?: string;
+};
+
+export type DealMessage = {
+  id: string;
+  sender_role: "buyer" | "seller" | "system";
+  sender_label: string;
+  text: string;
+  redacted: boolean;
+  reasons: string[];
+  created_at: string;
+};
+
+export type MarketplaceDeal = {
+  deal_id: string;
+  session_id: string | null;
+  buyer_alias: string;
+  supplier_id: string;
+  supplier_masked_name: string;
+  supplier_real_name: string | null;
+  identity_unlocked: boolean;
+  product: string;
+  product_name: string;
+  specs: string[];
+  quantity: number;
+  unit: string;
+  city: string;
+  zone_id: string;
+  status: "rfq_sent" | "quoted" | "escrow_locked" | "pickup_dispatched" | "delivered" | "cancelled";
+  list_unit_price: number;
+  quoted_unit_price: number | null;
+  quoted_total_inr: number | null;
+  platform_escrow_fee_inr: number | null;
+  quoted_lead_time_days: number | null;
+  stock_confirmed: boolean;
+  escrow_ref: string | null;
+  gate_pass_code: string | null;
+  leakage_blocked_count: number;
+  messages: DealMessage[];
+  created_at: string | null;
+  quoted_at: string | null;
+  escrow_locked_at: string | null;
+  dispatched_at: string | null;
+  delivered_at: string | null;
+  updated_at: string | null;
+  is_demo_seed?: boolean;
+};
+
+export type MarketplaceSummary = {
+  total_listings: number;
+  live_seller_listings: number;
+  total_deals: number;
+  awaiting_seller_quote: number;
+  quoted_awaiting_escrow: number;
+  escrow_protected_orders: number;
+  escrow_gmv_inr: number;
+  leakage_attempts_blocked: number;
+  escrow_fee_rate: number;
 };
 
 export type ZoneInfo = {

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.health import router as health_router
+from app.api.v1.endpoints.marketplace import router as marketplace_router
 from app.api.v1.endpoints.procurement import router as procurement_router
 from app.api.v1.endpoints.simulator import router as simulator_router
 from app.api.v1.endpoints.telemetry import router as telemetry_router
@@ -36,7 +37,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "x-admin-key"],
     expose_headers=[
         "Content-Security-Policy",
@@ -50,6 +51,7 @@ app.add_middleware(
 )
 
 app.include_router(health_router)
+app.include_router(marketplace_router)
 app.include_router(procurement_router)
 app.include_router(simulator_router)
 app.include_router(telemetry_router)

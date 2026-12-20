@@ -27,6 +27,8 @@ class ExtractedFields(BaseModel):
 class SupplierMatch(BaseModel):
     id: str
     name: str
+    masked_name: str = ""
+    is_live_seller: bool = False
     city: str
     product_name: str
     specs: list[str] = Field(default_factory=list)

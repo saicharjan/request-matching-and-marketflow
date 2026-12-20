@@ -3,6 +3,8 @@ import uuid
 
 from fastapi import APIRouter, HTTPException
 
+from app.modules.marketplace.anti_leakage import masked_supplier_handle
+from app.modules.marketplace.service import MARKETPLACE
 from app.modules.procurement.clarifier import clarification_question, merge_session_turn
 from app.modules.procurement.metrics import evaluate_procurement, live_procurement_analytics
 from app.modules.procurement.ranking import DEFAULT_WEIGHTS, rank_suppliers
@@ -15,7 +17,7 @@ from app.modules.procurement.schemas import (
     MatchResponse,
     SupplierMatch,
 )
-from app.modules.procurement.supplier_search import diagnose_no_match, load_suppliers
+from app.modules.procurement.supplier_search import diagnose_no_match
 from app.shared.store import STORE, FeedbackRecord, MatchEventRecord, encode_session_token
 
 
@@ -78,7 +80,9 @@ def match_buyers(body: MatchRequest) -> MatchResponse:
             notice=NOTICE,
         )
 
-    suppliers = load_suppliers()
+    merged_raw = MARKETPLACE.get_merged_listings_raw()
+    raw_listings = {row["id"]: row for row in merged_raw}
+    suppliers = MARKETPLACE.get_all_active_suppliers(raw_listings=merged_raw)
     try:
         ranked = rank_suppliers(suppliers, requirement, body.weights)
     except ValueError as exc:
@@ -87,7 +91,10 @@ def match_buyers(body: MatchRequest) -> MatchResponse:
     matches = [
         SupplierMatch(
             id=item.supplier.id,
-            name=item.supplier.name,
+            # Anti-disintermediation: expose masked handle only pre-Escrow!
+            name=masked_supplier_handle(item.supplier.id, item.supplier.city),
+            masked_name=masked_supplier_handle(item.supplier.id, item.supplier.city),
+            is_live_seller=bool(raw_listings.get(item.supplier.id, {}).get("is_live_seller", False)),
             city=item.supplier.city,
             product_name=item.supplier.product_name,
             specs=sorted(item.supplier.specs),
@@ -157,29 +164,35 @@ def submit_feedback(body: FeedbackRequest) -> FeedbackResponse:
 
 @router.get("/catalog")
 def get_catalog():
-    suppliers = load_suppliers()
+    suppliers = MARKETPLACE.get_merged_listings_raw()
     return {
         "notice": NOTICE,
         "default_weights": DEFAULT_WEIGHTS,
         "count": len(suppliers),
         "suppliers": [
             {
-                "id": s.id,
-                "name": s.name,
-                "product": s.product,
-                "product_name": s.product_name,
-                "specs": sorted(s.specs),
-                "moq": s.moq,
-                "capacity": s.capacity,
-                "availability": s.availability,
-                "unit_price": s.unit_price,
-                "unit": s.unit,
-                "city": s.city,
-                "serviceable": sorted(s.serviceable),
-                "lead_time_days": s.lead_time_days,
-                "response_probability": s.response_probability,
-                "quality": s.quality,
-                "reliability": s.reliability,
+                "id": s["id"],
+                # Anti-disintermediation: buyer catalog endpoint masks real factory name until Escrow Lock
+                "name": s["masked_code"],
+                "masked_name": s["masked_code"],
+                "is_live_seller": bool(s.get("is_live_seller", False)),
+                "product": s["product"],
+                "product_name": s["product_name"],
+                "specs": s["specs"],
+                "moq": s["moq"],
+                "capacity": s["capacity"],
+                "availability": s["availability"],
+                "unit_price": s["unit_price"],
+                "unit": s["unit"],
+                "city": s["city"],
+                "serviceable": s["serviceable"],
+                "lead_time_days": s["lead_time_days"],
+                "response_probability": s["response_probability"],
+                "quality": s["quality"],
+                "reliability": s["reliability"],
+                "observed_quotes": s.get("observed_quotes", 0),
+                "observed_fulfilments": s.get("observed_fulfilments", 0),
+                "avg_response_seconds": s.get("avg_response_seconds"),
             }
             for s in suppliers
         ],

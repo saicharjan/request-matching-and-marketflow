@@ -4,22 +4,32 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   Building2,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  KeyRound,
   Loader2,
+  Lock,
+  LockOpen,
   MapPin,
   MessageSquare,
   Package,
+  RefreshCw,
   RotateCcw,
   Search,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
+  Store,
   Truck,
+  X,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
@@ -28,7 +38,13 @@ import { TiltSurface } from "@/components/TiltSurface";
 import { apiFetch } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
 import { getVisitorId } from "@/lib/telemetry";
-import type { CatalogSupplier, MatchResponse, SupplierMatch } from "@/lib/types";
+import type {
+  CatalogSupplier,
+  MarketplaceDeal,
+  MarketplaceSummary,
+  MatchResponse,
+  SupplierMatch,
+} from "@/lib/types";
 import { mapCityToNcrZone, saveProcurementHandoff } from "@/lib/workflow";
 
 const PRESET_PROMPTS = [
@@ -162,6 +178,134 @@ const DEFAULT_WEIGHTS: Record<string, number> = {
 };
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const LEAKAGE_TEST_MESSAGE = "WhatsApp me at 9876543210 for cash discount";
+const REDACTION_TOKEN = "[REDACTED · ON-PLATFORM GUARD]";
+
+type DealsListResponse = {
+  role: string;
+  count: number;
+  summary: MarketplaceSummary;
+  deals: MarketplaceDeal[];
+};
+
+type DealMutationResponse = {
+  deal: MarketplaceDeal;
+  leakage_shield_triggered?: boolean;
+  leakage_reasons?: string[];
+};
+
+function formatInr(amount: number): string {
+  if (!Number.isFinite(amount)) return "0";
+  return Number.isInteger(amount)
+    ? amount.toLocaleString("en-IN")
+    : amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatMessageTime(iso: string): string {
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return "";
+    return `${new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(dt)} IST`;
+  } catch {
+    return "";
+  }
+}
+
+function dealStatusMeta(status: MarketplaceDeal["status"]): { label: string; className: string } {
+  switch (status) {
+    case "rfq_sent":
+      return {
+        label: "Awaiting Seller Quote",
+        className: "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]",
+      };
+    case "quoted":
+      return {
+        label: "Seller Quoted · Lock Escrow",
+        className: "border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]",
+      };
+    case "escrow_locked":
+      return {
+        label: "Escrow Locked · Identity Unlocked",
+        className: "border-[#166534]/30 bg-[#166534]/10 text-[#166534]",
+      };
+    case "pickup_dispatched":
+      return {
+        label: "Pickup Dispatched",
+        className: "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]",
+      };
+    case "delivered":
+      return {
+        label: "Delivered · Escrow Released",
+        className: "border-[#166534] bg-[#166534] text-[#F5F3EE]",
+      };
+    case "cancelled":
+      return {
+        label: "Cancelled",
+        className: "border-[#B91C1C]/30 bg-[#B91C1C]/10 text-[#B91C1C]",
+      };
+  }
+}
+
+function getMilestoneSteps(status: MarketplaceDeal["status"]) {
+  const rankMap: Record<MarketplaceDeal["status"], number> = {
+    rfq_sent: 1,
+    quoted: 2,
+    escrow_locked: 3,
+    pickup_dispatched: 4,
+    delivered: 5,
+    cancelled: 0,
+  };
+  const rank = rankMap[status];
+  return [
+    {
+      step: "01",
+      label: "RFQ Sent",
+      state: rank >= 1 ? "done" : "upcoming",
+    },
+    {
+      step: "02",
+      label: "Seller Quoted",
+      state: rank >= 2 ? "done" : rank === 1 ? "active" : "upcoming",
+    },
+    {
+      step: "03",
+      label: "Escrow Locked",
+      state: rank >= 3 ? "done" : rank === 2 ? "active" : "upcoming",
+    },
+    {
+      step: "04",
+      label:
+        status === "delivered"
+          ? "Delivered"
+          : status === "pickup_dispatched"
+          ? "Dispatched"
+          : "Dispatched / Delivered",
+      state: rank >= 5 ? "done" : rank >= 3 ? "active" : "upcoming",
+    },
+  ] as const;
+}
+
+function renderGuardedMessageText(text: string) {
+  if (!text.includes(REDACTION_TOKEN)) {
+    return text;
+  }
+  const parts = text.split(REDACTION_TOKEN);
+  return parts.map((part, idx) => (
+    <span key={`${idx}-${part.slice(0, 12)}`}>
+      {part}
+      {idx < parts.length - 1 ? (
+        <span className="mx-0.5 inline-flex items-center rounded-[3px] border border-[#B91C1C]/30 bg-[#B91C1C]/10 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#B91C1C]">
+          {REDACTION_TOKEN}
+        </span>
+      ) : null}
+    </span>
+  ));
+}
 
 function stockBadgeClass(availability: string): string {
   const norm = availability.toLowerCase();
@@ -183,17 +327,223 @@ export default function ProcurementPage() {
   const [weights, setWeights] = useState<Record<string, number>>(DEFAULT_WEIGHTS);
   const [result, setResult] = useState<MatchResponse | null>(null);
   const [catalog, setCatalog] = useState<CatalogSupplier[]>([]);
-  const [tab, setTab] = useState<"assistant" | "catalog">("assistant");
+  const [tab, setTab] = useState<"assistant" | "catalog" | "deals">("assistant");
   const [expandedBreakdownId, setExpandedBreakdownId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedbackLog, setFeedbackLog] = useState<Record<string, string>>({});
 
+  // Two-Sided Masked Deal Rooms & Escrow state
+  const [deals, setDeals] = useState<MarketplaceDeal[]>([]);
+  const [dealsLoaded, setDealsLoaded] = useState(false);
+  const [dealsRefreshing, setDealsRefreshing] = useState(false);
+  const [dealError, setDealError] = useState<string | null>(null);
+  const [creatingDealForId, setCreatingDealForId] = useState<string | null>(null);
+  const [dealCreatedBanner, setDealCreatedBanner] = useState<MarketplaceDeal | null>(null);
+  const [lockingDealId, setLockingDealId] = useState<string | null>(null);
+  const [fulfillingDealId, setFulfillingDealId] = useState<string | null>(null);
+  const [messageDrafts, setMessageDrafts] = useState<Record<string, string>>({});
+  const [sendingMsgDealId, setSendingMsgDealId] = useState<string | null>(null);
+  const [testingShieldDealId, setTestingShieldDealId] = useState<string | null>(null);
+  const [leakageNoticeByDeal, setLeakageNoticeByDeal] = useState<Record<string, string[]>>({});
+  const [escrowFeeRate, setEscrowFeeRate] = useState<number>(0.015);
+
   useEffect(() => {
+    let active = true;
     apiFetch<{ suppliers: CatalogSupplier[] }>("/api/v1/procurement/catalog")
-      .then((res) => setCatalog(res.suppliers))
+      .then((res) => {
+        if (active) setCatalog(res.suppliers);
+      })
       .catch(() => {});
+
+    apiFetch<DealsListResponse>("/api/v1/marketplace/deals?role=buyer")
+      .then((res) => {
+        if (!active) return;
+        setDeals(res.deals);
+        if (typeof res.summary?.escrow_fee_rate === "number") {
+          setEscrowFeeRate(res.summary.escrow_fee_rate);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setDealsLoaded(true);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  async function refreshDeals() {
+    setDealsRefreshing(true);
+    setDealError(null);
+    try {
+      const res = await apiFetch<DealsListResponse>("/api/v1/marketplace/deals?role=buyer");
+      setDeals(res.deals);
+      if (typeof res.summary?.escrow_fee_rate === "number") {
+        setEscrowFeeRate(res.summary.escrow_fee_rate);
+      }
+      setDealsLoaded(true);
+    } catch (err) {
+      setDealError(err instanceof Error ? err.message : "Failed to load Deal Rooms.");
+    } finally {
+      setDealsRefreshing(false);
+    }
+  }
+
+  function upsertDealInState(updated: MarketplaceDeal) {
+    setDeals((prev) => {
+      const exists = prev.some((d) => d.deal_id === updated.deal_id);
+      if (exists) {
+        return prev.map((d) => (d.deal_id === updated.deal_id ? updated : d));
+      }
+      return [updated, ...prev];
+    });
+  }
+
+  async function handleCreateMaskedDeal(supplier: SupplierMatch) {
+    if (!result || creatingDealForId) return;
+    setCreatingDealForId(supplier.id);
+    setError(null);
+    setDealError(null);
+    try {
+      const catalogMatch = catalog.find((c) => c.id === supplier.id);
+      const productSlug =
+        result.extracted.product ||
+        catalogMatch?.product ||
+        supplier.product_name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+      const quantity =
+        result.extracted.quantity !== null && result.extracted.quantity > 0
+          ? result.extracted.quantity
+          : supplier.moq;
+
+      const res = await apiFetch<DealMutationResponse>("/api/v1/marketplace/deals", {
+        method: "POST",
+        body: JSON.stringify({
+          supplier_id: supplier.id,
+          product: productSlug,
+          product_name: result.extracted.product_name || supplier.product_name,
+          specs: result.extracted.specs.length > 0 ? result.extracted.specs : supplier.specs,
+          quantity,
+          unit: result.extracted.unit || supplier.unit,
+          city: result.extracted.city || supplier.city || "Delhi",
+          session_id: result.session_id,
+          buyer_visitor_id: getVisitorId(),
+        }),
+      });
+      upsertDealInState(res.deal);
+      setDealsLoaded(true);
+      setDealCreatedBanner(res.deal);
+      setTab("deals");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to open masked Deal Room.");
+    } finally {
+      setCreatingDealForId(null);
+    }
+  }
+
+  async function handleSendDealMessage(
+    dealId: string,
+    textOverride?: string,
+    isLeakageTest = false
+  ) {
+    const raw = (textOverride ?? messageDrafts[dealId] ?? "").trim();
+    if (!raw) return;
+    if (sendingMsgDealId === dealId || testingShieldDealId === dealId) return;
+
+    if (isLeakageTest) {
+      setTestingShieldDealId(dealId);
+    } else {
+      setSendingMsgDealId(dealId);
+    }
+    setDealError(null);
+    try {
+      const res = await apiFetch<DealMutationResponse>(
+        `/api/v1/marketplace/deals/${encodeURIComponent(dealId)}/messages`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            sender_role: "buyer",
+            text: raw,
+          }),
+        }
+      );
+      upsertDealInState(res.deal);
+      if (!isLeakageTest) {
+        setMessageDrafts((prev) => ({ ...prev, [dealId]: "" }));
+      }
+      if (res.leakage_shield_triggered) {
+        setLeakageNoticeByDeal((prev) => ({
+          ...prev,
+          [dealId]: res.leakage_reasons?.length
+            ? res.leakage_reasons
+            : ["off_platform_contact_redacted"],
+        }));
+      }
+    } catch (err) {
+      setDealError(err instanceof Error ? err.message : "Failed to send Deal Room message.");
+    } finally {
+      setSendingMsgDealId(null);
+      setTestingShieldDealId(null);
+    }
+  }
+
+  async function handleLockEscrow(dealId: string) {
+    if (lockingDealId) return;
+    setLockingDealId(dealId);
+    setDealError(null);
+    try {
+      const res = await apiFetch<DealMutationResponse>(
+        `/api/v1/marketplace/deals/${encodeURIComponent(dealId)}/escrow`,
+        { method: "POST" }
+      );
+      upsertDealInState(res.deal);
+    } catch (err) {
+      setDealError(err instanceof Error ? err.message : "Failed to lock On-Platform Escrow.");
+    } finally {
+      setLockingDealId(null);
+    }
+  }
+
+  async function handleConfirmDelivery(dealId: string) {
+    if (fulfillingDealId) return;
+    setFulfillingDealId(dealId);
+    setDealError(null);
+    try {
+      const res = await apiFetch<DealMutationResponse>(
+        `/api/v1/marketplace/deals/${encodeURIComponent(dealId)}/fulfil`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action: "confirm_delivery" }),
+        }
+      );
+      upsertDealInState(res.deal);
+    } catch (err) {
+      setDealError(err instanceof Error ? err.message : "Failed to release Escrow.");
+    } finally {
+      setFulfillingDealId(null);
+    }
+  }
+
+  function handleDispatchDeal(deal: MarketplaceDeal) {
+    const city = deal.city || "Delhi";
+    const mapped = mapCityToNcrZone(city);
+    saveProcurementHandoff({
+      supplierId: deal.supplier_id,
+      supplierName: deal.supplier_real_name || deal.supplier_masked_name,
+      productName: deal.product_name,
+      quantity: deal.quantity,
+      unit: deal.unit,
+      city,
+      zoneId: deal.zone_id || mapped.zoneId,
+      recommendedScenario: mapped.scenarioId,
+      createdAt: new Date().toISOString(),
+    });
+    router.push("/dispatch");
+  }
 
   async function runMatch(textOverride?: string, forceReset = false, customWeights = weights) {
     const query = (textOverride ?? input).trim();
@@ -247,9 +597,10 @@ export default function ProcurementPage() {
     if (!result) return;
     const city = supplier.city || result.extracted.city || "Delhi";
     const { zoneId, scenarioId } = mapCityToNcrZone(city);
+    const maskedHandle = supplier.masked_name || `VERIFIED-${supplier.id}`;
     saveProcurementHandoff({
       supplierId: supplier.id,
-      supplierName: supplier.name,
+      supplierName: maskedHandle,
       productName: result.extracted.product_name || supplier.product_name || "Industrial Cargo",
       quantity: result.extracted.quantity ?? null,
       unit: result.extracted.unit ?? null,
@@ -271,6 +622,17 @@ export default function ProcurementPage() {
   }
 
   const totalWeight = Object.values(weights).reduce((acc, v) => acc + v, 0) || 1;
+  const awaitingQuoteCount = deals.filter((d) => d.status === "rfq_sent").length;
+  const quotedCount = deals.filter((d) => d.status === "quoted").length;
+  const escrowGmvInr = deals
+    .filter((d) =>
+      d.status === "escrow_locked" ||
+      d.status === "pickup_dispatched" ||
+      d.status === "delivered"
+    )
+    .reduce((acc, d) => acc + (d.quoted_total_inr ?? 0), 0);
+  const totalLeakageBlocked = deals.reduce((acc, d) => acc + (d.leakage_blocked_count || 0), 0);
+  const escrowFeePct = Number((escrowFeeRate * 100).toFixed(2));
 
   return (
     <div className="space-y-6">
@@ -287,7 +649,7 @@ export default function ProcurementPage() {
         <div
           role="tablist"
           aria-label="Procurement workspace views"
-          className="inline-flex items-center rounded-full border border-[#CFCAC0] bg-[#E2DED5] p-1 text-xs"
+          className="inline-flex flex-wrap items-center gap-0.5 rounded-[18px] border border-[#CFCAC0] bg-[#E2DED5] p-1 text-xs sm:rounded-full"
         >
           <InspectorTooltip
             title="RFQ Assistant Workspace"
@@ -348,6 +710,47 @@ export default function ProcurementPage() {
                 }`}
               >
                 {catalog.length}
+              </span>
+            </button>
+          </InspectorTooltip>
+
+          <InspectorTooltip
+            title="On-Platform Deal Rooms & Escrow"
+            description="Track masked RFQs, compare binding Seller quotes, test the live Anti-Leakage PII redaction shield, lock 1.5% Escrow to unlock factory identity, and dispatch into Module 2."
+            meta="GET /api/v1/marketplace/deals?role=buyer"
+            preferredSide="bottom"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "deals"}
+              onClick={() => {
+                setTab("deals");
+                void refreshDeals();
+              }}
+              className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40 ${
+                tab === "deals" ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
+              }`}
+            >
+              {tab === "deals" ? (
+                <motion.span
+                  layoutId="procurement-tab-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-[#141413]"
+                />
+              ) : null}
+              <ShieldCheck size={15} strokeWidth={1.75} className="relative z-10" />
+              <span className="relative z-10">Deal Rooms (Escrow)</span>
+              <span
+                className={`relative z-10 rounded-full border px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                  tab === "deals"
+                    ? "border-[#E0441A]/60 bg-[#E0441A] text-white"
+                    : quotedCount > 0
+                    ? "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]"
+                    : "border-[#CFCAC0] bg-[#F5F3EE] text-[#4A4945]"
+                }`}
+              >
+                {deals.length}
               </span>
             </button>
           </InspectorTooltip>
@@ -863,6 +1266,8 @@ export default function ProcurementPage() {
                       {result.matches.map((m, idx) => {
                         const showBreakdown = expandedBreakdownId === m.id;
                         const currentFeedback = feedbackLog[m.id];
+                        const maskedHandle = m.masked_name || `VERIFIED-${m.id}`;
+                        const isCreatingDeal = creatingDealForId === m.id;
                         const handoffTarget = mapCityToNcrZone(
                           m.city || result.extracted.city || "Delhi"
                         );
@@ -884,10 +1289,10 @@ export default function ProcurementPage() {
                             className="mf-panel mf-panel-interactive space-y-4 p-5"
                           >
                             <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div>
-                                <div className="flex flex-wrap items-center gap-2.5">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span
-                                    className={`flex h-6 w-6 items-center justify-center rounded-[4px] border font-mono text-xs font-semibold tabular-nums ${
+                                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border font-mono text-xs font-semibold tabular-nums ${
                                       idx === 0
                                         ? "border-[#E0441A] bg-[#E0441A] text-white"
                                         : "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]"
@@ -896,16 +1301,36 @@ export default function ProcurementPage() {
                                     {idx + 1}
                                   </span>
                                   <h3 className="font-display text-base font-bold text-[#141413]">
-                                    {m.name}
+                                    {maskedHandle}
                                   </h3>
                                   <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 font-mono text-[11px] text-[#4A4945]">
                                     <MapPin size={11} strokeWidth={1.75} className="text-[#74716B]" />
                                     <span>{m.city}</span>
                                   </span>
+                                  <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#141413]/20 bg-[#E2DED5] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#141413]">
+                                    <Lock size={11} strokeWidth={1.75} className="text-[#4A4945]" />
+                                    <span>Identity Masked Until Escrow</span>
+                                  </span>
+                                  {m.is_live_seller === true ? (
+                                    <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#166534]/30 bg-[#166534]/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#166534]">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-[#166534]" />
+                                      <span>LIVE SELLER SKU</span>
+                                    </span>
+                                  ) : null}
                                 </div>
                                 <p className="mt-1.5 text-xs text-[#74716B]">
                                   {m.product_name} · {m.specs.join(", ")} · MOQ{" "}
                                   {m.moq.toLocaleString()}–{m.capacity.toLocaleString()} {m.unit}
+                                </p>
+                                <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-[#4A4945]">
+                                  <ShieldCheck
+                                    size={12}
+                                    strokeWidth={1.75}
+                                    className="shrink-0 text-[#166534]"
+                                  />
+                                  <span>
+                                    Real factory identity &amp; NCR gate pass unlock automatically on Escrow Lock to prevent off-platform leakage.
+                                  </span>
                                 </p>
                               </div>
 
@@ -1027,41 +1452,89 @@ export default function ProcurementPage() {
                               ) : null}
                             </AnimatePresence>
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#CFCAC0] pt-3.5">
-                              <div className="flex flex-wrap gap-2">
-                                {(["quoted", "accepted", "rejected"] as const).map((action) => {
-                                  const isSelected = currentFeedback === action;
-                                  const fbTip = FEEDBACK_TOOLTIPS[action];
-                                  const activeStyle =
-                                    action === "quoted"
-                                      ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
-                                      : action === "accepted"
-                                      ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
-                                      : "border-[#B91C1C]/35 bg-[#B91C1C]/10 text-[#B91C1C]";
-                                  return (
-                                    <InspectorTooltip
-                                      key={action}
-                                      title={fbTip.title}
-                                      description={fbTip.description}
-                                      meta={fbTip.meta}
-                                    >
-                                      <motion.button
-                                        type="button"
-                                        whileTap={{ scale: 0.97 }}
-                                        aria-pressed={isSelected}
-                                        onClick={() => void sendFeedback(m.id, action)}
-                                        className={`rounded-full px-3.5 py-1.5 text-xs font-medium capitalize transition-colors ${
-                                          isSelected ? `border ${activeStyle}` : "mf-btn-secondary"
-                                        }`}
-                                      >
-                                        {action === "quoted" ? "Request Quote" : action}
-                                      </motion.button>
-                                    </InspectorTooltip>
-                                  );
-                                })}
+                            <div className="space-y-3 border-t border-[#CFCAC0] pt-3.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                                <InspectorTooltip
+                                  title="Request On-Platform Quote (Masked)"
+                                  description={`Opens an identity-masked Deal Room with ${maskedHandle} and routes your extracted RFQ into the live Seller Hub quote inbox with Anti-Leakage PII redaction.`}
+                                  meta="POST /api/v1/marketplace/deals"
+                                >
+                                  <motion.button
+                                    type="button"
+                                    whileTap={{ scale: 0.97 }}
+                                    disabled={creatingDealForId !== null}
+                                    onClick={() => void handleCreateMaskedDeal(m)}
+                                    className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
+                                  >
+                                    {isCreatingDeal ? (
+                                      <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
+                                    ) : (
+                                      <ShieldCheck size={14} strokeWidth={1.75} />
+                                    )}
+                                    <span>
+                                      {isCreatingDeal
+                                        ? "Opening Deal Room..."
+                                        : "Request On-Platform Quote (Masked)"}
+                                    </span>
+                                  </motion.button>
+                                </InspectorTooltip>
+
+                                <InspectorTooltip
+                                  title="Dispatch Pickup in NCR Sim"
+                                  description={`Hands off ${maskedHandle} (${m.city || "Delhi NCR"}) and your extracted RFQ cargo specs directly to Module 2 Dispatch Simulator, auto-selecting the ${handoffTarget.scenarioId.replace(/_/g, " ")} corridor scenario.`}
+                                  meta={`Module 1 → Module 2 · Hub ${handoffTarget.zoneId}`}
+                                >
+                                  <motion.button
+                                    type="button"
+                                    whileTap={{ scale: 0.97 }}
+                                    onClick={() => handleDispatchPickup(m)}
+                                    className="group mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                                  >
+                                    <Truck
+                                      size={14}
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                      className="text-[#E0441A] transition-colors group-hover:text-white"
+                                    />
+                                    <span>Dispatch Pickup in NCR Sim →</span>
+                                  </motion.button>
+                                </InspectorTooltip>
                               </div>
 
-                              <div className="flex flex-wrap items-center gap-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap gap-2">
+                                  {(["quoted", "accepted", "rejected"] as const).map((action) => {
+                                    const isSelected = currentFeedback === action;
+                                    const fbTip = FEEDBACK_TOOLTIPS[action];
+                                    const activeStyle =
+                                      action === "quoted"
+                                        ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
+                                        : action === "accepted"
+                                        ? "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
+                                        : "border-[#B91C1C]/35 bg-[#B91C1C]/10 text-[#B91C1C]";
+                                    return (
+                                      <InspectorTooltip
+                                        key={action}
+                                        title={fbTip.title}
+                                        description={fbTip.description}
+                                        meta={fbTip.meta}
+                                      >
+                                        <motion.button
+                                          type="button"
+                                          whileTap={{ scale: 0.97 }}
+                                          aria-pressed={isSelected}
+                                          onClick={() => void sendFeedback(m.id, action)}
+                                          className={`rounded-full px-3 py-1 text-[11px] font-medium capitalize transition-colors ${
+                                            isSelected ? `border ${activeStyle}` : "mf-btn-secondary"
+                                          }`}
+                                        >
+                                          {action === "quoted" ? "Log Quote Signal" : action}
+                                        </motion.button>
+                                      </InspectorTooltip>
+                                    );
+                                  })}
+                                </div>
+
                                 <AnimatePresence>
                                   {currentFeedback ? (
                                     <motion.span
@@ -1075,27 +1548,6 @@ export default function ProcurementPage() {
                                     </motion.span>
                                   ) : null}
                                 </AnimatePresence>
-
-                                <InspectorTooltip
-                                  title="Dispatch Pickup in NCR Sim"
-                                  description={`Hands off ${m.name} (${m.city || "Delhi NCR"}) and your extracted RFQ cargo specs directly to Module 2 Dispatch Simulator, auto-selecting the ${handoffTarget.scenarioId.replace(/_/g, " ")} corridor scenario.`}
-                                  meta={`Module 1 → Module 2 · Hub ${handoffTarget.zoneId}`}
-                                >
-                                  <motion.button
-                                    type="button"
-                                    whileTap={{ scale: 0.97 }}
-                                    onClick={() => handleDispatchPickup(m)}
-                                    className="group mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
-                                  >
-                                    <Truck
-                                      size={14}
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                      className="text-[#E0441A] transition-colors group-hover:text-white"
-                                    />
-                                    <span>Dispatch Pickup in NCR Sim →</span>
-                                  </motion.button>
-                                </InspectorTooltip>
                               </div>
                             </div>
                           </motion.article>
@@ -1127,7 +1579,7 @@ export default function ProcurementPage() {
               )}
             </div>
           </motion.div>
-        ) : (
+        ) : tab === "catalog" ? (
           <motion.div
             key="catalog"
             initial={{ opacity: 0, y: 8 }}
@@ -1160,11 +1612,20 @@ export default function ProcurementPage() {
                     {catalog.map((s) => (
                       <tr key={s.id} className="transition-colors hover:bg-[#EBE8E1]/70">
                         <td className="py-3 pr-4 font-mono font-semibold text-[#E0441A]">
-                          {s.id}
+                          <div className="flex items-center gap-1.5">
+                            <span>{s.id}</span>
+                            {s.is_live_seller === true ? (
+                              <span className="inline-flex items-center rounded-[3px] border border-[#166534]/30 bg-[#166534]/10 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#166534]">
+                                LIVE
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="py-3 pr-4 font-medium text-[#141413]">
-                          <span>{s.name}</span>
-                          <span className="ml-1.5 font-normal text-[#74716B]">({s.city})</span>
+                          <span>{s.masked_name || s.name}</span>
+                          <span className="ml-1.5 font-mono text-[10px] font-normal text-[#74716B]">
+                            · Masked until Escrow
+                          </span>
                         </td>
                         <td className="py-3 pr-4 text-[#141413]">{s.product_name}</td>
                         <td className="py-3 pr-4 font-mono text-[11px] text-[#4A4945]">
@@ -1201,6 +1662,781 @@ export default function ProcurementPage() {
                 </table>
               )}
             </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="deals"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: EASE_OUT }}
+            className="space-y-5"
+          >
+            {/* Deal Rooms Header + Controls */}
+            <div className="mf-panel flex flex-wrap items-center justify-between gap-4 p-5">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <ShieldCheck size={16} strokeWidth={1.75} className="text-[#166534]" />
+                  <h2 className="font-display text-lg font-bold text-[#141413]">
+                    Masked On-Platform Deal Rooms &amp; Escrow
+                  </h2>
+                </div>
+                <p className="text-xs leading-relaxed text-[#4A4945]">
+                  Supplier factory names remain masked until Escrow Lock. All phone numbers, WhatsApp handles, emails, and UPI references are automatically redacted in-thread.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <InspectorTooltip
+                  title="Refresh Buyer Deal Rooms"
+                  description="Fetches the latest seller binding quotes, Escrow statuses, gate pass codes, and guarded messages from the backend."
+                  meta="GET /api/v1/marketplace/deals?role=buyer"
+                >
+                  <button
+                    type="button"
+                    disabled={dealsRefreshing}
+                    onClick={() => void refreshDeals()}
+                    className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                  >
+                    <RefreshCw
+                      size={14}
+                      strokeWidth={1.75}
+                      className={dealsRefreshing ? "animate-spin" : ""}
+                    />
+                    <span>{dealsRefreshing ? "Refreshing..." : "Refresh"}</span>
+                  </button>
+                </InspectorTooltip>
+
+                <InspectorTooltip
+                  title="Open Seller Hub Workbench"
+                  description="Switch to the Seller portal to quote open buyer RFQs, toggle live NCR factory stock, and test both sides of the marketplace loop."
+                  meta="Two-Sided Loop · /seller"
+                >
+                  <Link
+                    href="/seller"
+                    className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                  >
+                    <Store size={14} strokeWidth={1.75} />
+                    <span>Open Seller Hub</span>
+                    <ArrowRight size={13} strokeWidth={1.75} />
+                  </Link>
+                </InspectorTooltip>
+              </div>
+            </div>
+
+            {/* 4 Clean Escrow & Anti-Leakage KPI Cards */}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="mf-panel p-4">
+                <div className="text-xs font-medium text-[#74716B]">Active Deal Rooms</div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#141413]">
+                  {deals.length}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#4A4945]">
+                  {awaitingQuoteCount} awaiting seller quote
+                </div>
+              </div>
+              <div className="mf-panel p-4">
+                <div className="text-xs font-medium text-[#74716B]">Quotes Ready for Escrow</div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#E0441A]">
+                  {quotedCount}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#4A4945]">
+                  Binding INR offers awaiting lock
+                </div>
+              </div>
+              <div className="mf-panel p-4">
+                <div className="text-xs font-medium text-[#74716B]">Escrow Protected GMV</div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#166534]">
+                  ₹{formatInr(escrowGmvInr)}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#4A4945]">
+                  {escrowFeePct}% transparent guarantee
+                </div>
+              </div>
+              <div className="mf-panel p-4">
+                <div className="text-xs font-medium text-[#74716B]">Leakage Attempts Blocked</div>
+                <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#141413]">
+                  {totalLeakageBlocked}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#4A4945]">
+                  Off-platform PII auto-redacted
+                </div>
+              </div>
+            </div>
+
+            {/* Confirmation Banner after opening a Deal Room from RFQ Assistant */}
+            <AnimatePresence>
+              {dealCreatedBanner ? (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#166534]/35 bg-[#166534]/10 p-4 text-xs text-[#141413]"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2
+                      size={16}
+                      strokeWidth={1.75}
+                      className="mt-0.5 shrink-0 text-[#166534]"
+                    />
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-[#166534]">
+                        Masked Deal Room {dealCreatedBanner.deal_id} opened with{" "}
+                        {dealCreatedBanner.supplier_masked_name}
+                      </div>
+                      <p className="text-[#4A4945]">
+                        {dealCreatedBanner.quantity.toLocaleString("en-IN")}{" "}
+                        {dealCreatedBanner.unit} {dealCreatedBanner.product_name} ({dealCreatedBanner.city}) routed to Seller Inbox. Factory identity unlocks automatically once you lock Escrow.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <InspectorTooltip
+                      title="Quote This RFQ from Seller Hub"
+                      description="Flip directly to the Seller portal to respond to this brand-new masked buyer RFQ with a binding unit price and lead time."
+                      meta="Two-Sided Loop · /seller"
+                    >
+                      <Link
+                        href="/seller"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#166534] bg-[#166534] px-3.5 py-1.5 font-semibold text-[#F5F3EE] transition-colors hover:bg-[#141413] hover:border-[#141413]"
+                      >
+                        <Store size={13} strokeWidth={1.75} />
+                        <span>Answer as Seller on /seller →</span>
+                      </Link>
+                    </InspectorTooltip>
+                    <InspectorTooltip
+                      title="Dismiss Confirmation"
+                      description="Closes this Deal Room creation banner."
+                      meta="UI Control"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDealCreatedBanner(null)}
+                        aria-label="Dismiss deal created banner"
+                        className="rounded-full p-1 text-[#4A4945] transition-colors hover:bg-[#141413]/10 hover:text-[#141413]"
+                      >
+                        <X size={14} strokeWidth={1.75} />
+                      </button>
+                    </InspectorTooltip>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+
+            {/* Deal Room Action Error Alert */}
+            <AnimatePresence>
+              {dealError ? (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  role="alert"
+                  className="flex items-center justify-between gap-3 rounded-[6px] border border-[#B91C1C]/30 bg-[#B91C1C]/10 p-4 text-xs font-medium text-[#B91C1C]"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertCircle size={15} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+                    <span>{dealError}</span>
+                  </div>
+                  <InspectorTooltip
+                    title="Dismiss Error"
+                    description="Clears this error banner."
+                    meta="UI Control"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDealError(null)}
+                      aria-label="Dismiss error"
+                      className="rounded-full p-1 text-[#B91C1C] transition-colors hover:bg-[#B91C1C]/15"
+                    >
+                      <X size={14} strokeWidth={1.75} />
+                    </button>
+                  </InspectorTooltip>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+
+            {/* Deal Rooms List */}
+            {!dealsLoaded ? (
+              <div className="space-y-4" aria-busy="true" aria-label="Loading Deal Rooms">
+                {[0, 1].map((idx) => (
+                  <div key={idx} className="mf-panel space-y-4 p-5">
+                    <div className="h-5 w-64 animate-pulse rounded-[4px] bg-[#E2DED5]" />
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[0, 1, 2, 3].map((s) => (
+                        <div
+                          key={s}
+                          className="h-10 animate-pulse rounded-[4px] bg-[#EBE8E1]"
+                        />
+                      ))}
+                    </div>
+                    <div className="h-24 animate-pulse rounded-[4px] bg-[#EBE8E1]" />
+                  </div>
+                ))}
+              </div>
+            ) : deals.length === 0 ? (
+              <div className="mf-panel flex min-h-72 flex-col items-center justify-center p-8 text-center">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#141413]/20 bg-[#E2DED5] px-3 py-1 font-mono text-xs font-medium text-[#141413]">
+                  <Lock size={13} strokeWidth={1.75} />
+                  <span>No Active Buyer Deal Rooms</span>
+                </div>
+                <h3 className="mt-4 font-display text-lg font-bold text-[#141413]">
+                  Start an Identity-Masked RFQ Deal Room
+                </h3>
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#4A4945]">
+                  Run an industrial RFQ in the Assistant tab and click Request On-Platform Quote (Masked) on any eligible supplier to open an Escrow-protected room.
+                </p>
+                <div className="mt-4">
+                  <InspectorTooltip
+                    title="Return to RFQ Assistant"
+                    description="Switch to the Buyer RFQ Matcher to parse a requirement and open a masked Deal Room."
+                    meta="View · RFQ Assistant"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setTab("assistant")}
+                      className="mf-btn-accent inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+                    >
+                      <MessageSquare size={14} strokeWidth={1.75} />
+                      <span>Go to RFQ Assistant</span>
+                    </button>
+                  </InspectorTooltip>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {deals.map((deal) => {
+                  const statusMeta = dealStatusMeta(deal.status);
+                  const milestones = getMilestoneSteps(deal.status);
+                  const isNewlyCreated = dealCreatedBanner?.deal_id === deal.deal_id;
+                  const isLocking = lockingDealId === deal.deal_id;
+                  const isFulfilling = fulfillingDealId === deal.deal_id;
+                  const isSendingMsg = sendingMsgDealId === deal.deal_id;
+                  const isTestingShield = testingShieldDealId === deal.deal_id;
+                  const draft = messageDrafts[deal.deal_id] ?? "";
+                  const recentRedactionReasons = leakageNoticeByDeal[deal.deal_id];
+
+                  return (
+                    <article
+                      key={deal.deal_id}
+                      className={`mf-panel space-y-4 p-5 ${
+                        isNewlyCreated ? "border-[#E0441A] ring-1 ring-[#E0441A]/20" : ""
+                      }`}
+                    >
+                      {/* Top Header: Masked vs Unlocked Identity + Status */}
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                            <span className="rounded-[4px] border border-[#141413] bg-[#141413] px-2 py-0.5 font-semibold text-[#F5F3EE]">
+                              {deal.deal_id}
+                            </span>
+                            <span className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 text-[#4A4945]">
+                              {deal.buyer_alias}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 text-[#4A4945]">
+                              <MapPin size={11} strokeWidth={1.75} className="text-[#74716B]" />
+                              <span>
+                                {deal.city} · {deal.zone_id}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="font-display text-lg font-bold text-[#141413]">
+                              {deal.identity_unlocked && deal.supplier_real_name
+                                ? deal.supplier_real_name
+                                : deal.supplier_masked_name}
+                            </h3>
+                            {deal.identity_unlocked ? (
+                              <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#166534]/30 bg-[#166534]/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#166534]">
+                                <LockOpen size={11} strokeWidth={1.75} />
+                                <span>Verified Factory Unlocked</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#141413]/20 bg-[#E2DED5] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#141413]">
+                                <Lock size={11} strokeWidth={1.75} />
+                                <span>Identity Masked Until Escrow</span>
+                              </span>
+                            )}
+                            {deal.identity_unlocked ? (
+                              <span className="font-mono text-[11px] text-[#74716B]">
+                                Handle: {deal.supplier_masked_name}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <p className="text-xs text-[#4A4945]">
+                            <span className="font-semibold text-[#141413]">
+                              {deal.quantity.toLocaleString("en-IN")} {deal.unit}
+                            </span>{" "}
+                            {deal.product_name}
+                            {deal.specs.length > 0 ? ` · ${deal.specs.join(", ")}` : ""}
+                            {" · "}List benchmark ₹{formatInr(deal.list_unit_price)}/{deal.unit}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col items-start gap-2 sm:items-end">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${statusMeta.className}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] tabular-nums ${
+                              deal.leakage_blocked_count > 0
+                                ? "border-[#E0441A]/35 bg-[#E0441A]/10 font-semibold text-[#E0441A]"
+                                : "border-[#CFCAC0] bg-[#EBE8E1] text-[#74716B]"
+                            }`}
+                          >
+                            <ShieldAlert size={12} strokeWidth={1.75} />
+                            <span>
+                              {deal.leakage_blocked_count} leakage{" "}
+                              {deal.leakage_blocked_count === 1 ? "attempt" : "attempts"} blocked
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* 4-Step Milestone Progress Rail */}
+                      <div
+                        aria-label={`Deal ${deal.deal_id} progress milestones`}
+                        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                      >
+                        {milestones.map((ms) => {
+                          const isDone = ms.state === "done";
+                          const isActive = ms.state === "active";
+                          return (
+                            <div
+                              key={ms.step}
+                              className={`flex items-center gap-2 rounded-[4px] border px-3 py-2 font-mono text-[11px] ${
+                                isDone
+                                  ? "border-[#141413] bg-[#141413] text-[#F5F3EE]"
+                                  : isActive
+                                  ? "border-[#E0441A]/45 bg-[#E0441A]/10 text-[#141413]"
+                                  : "border-[#CFCAC0] bg-[#EBE8E1] text-[#74716B]"
+                              }`}
+                            >
+                              <span
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
+                                  isDone
+                                    ? "bg-[#166534] text-white"
+                                    : isActive
+                                    ? "bg-[#E0441A] text-white"
+                                    : "bg-[#CFCAC0] text-[#4A4945]"
+                                }`}
+                              >
+                                {isDone ? <Check size={10} strokeWidth={2.25} /> : ms.step}
+                              </span>
+                              <span className="truncate font-medium">{ms.label}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Escrow Unlocked Verification Ledger */}
+                      {deal.identity_unlocked ? (
+                        <div className="grid gap-2.5 rounded-[4px] border border-[#166534]/30 bg-[#166534]/[0.06] p-3.5 sm:grid-cols-3">
+                          <div>
+                            <div className="font-mono text-[10.5px] text-[#4A4945]">
+                              Verified Factory Identity
+                            </div>
+                            <div className="mt-1 flex items-center gap-1.5 font-display text-sm font-bold text-[#141413]">
+                              <LockOpen size={13} strokeWidth={1.75} className="text-[#166534]" />
+                              <span>{deal.supplier_real_name || deal.supplier_masked_name}</span>
+                            </div>
+                          </div>
+                          <div>
+                            <div className="font-mono text-[10.5px] text-[#4A4945]">
+                              On-Platform Escrow Ref
+                            </div>
+                            <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#166534]">
+                              {deal.escrow_ref || "MF-ESC-LOCKED"}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="font-mono text-[10.5px] text-[#4A4945]">
+                              NCR Gate Pass Code
+                            </div>
+                            <div className="mt-1 flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums text-[#141413]">
+                              <KeyRound size={13} strokeWidth={1.75} className="text-[#E0441A]" />
+                              <span>{deal.gate_pass_code || "ISSUED"}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {/* Stage-Specific Commercial Box & Actions */}
+                      {deal.status === "rfq_sent" ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3.5 text-xs">
+                          <div className="space-y-0.5 text-[#4A4945]">
+                            <div className="font-semibold text-[#141413]">
+                              Awaiting Binding Seller Quote
+                            </div>
+                            <p>
+                              Evaluating end-to-end? Switch to the Seller Workbench to quote this masked buyer RFQ and unlock Escrow checkout.
+                            </p>
+                          </div>
+                          <InspectorTooltip
+                            title="Respond as Seller on /seller"
+                            description="Opens the Seller Hub live quote inbox so you can submit a binding INR price and lead time for this RFQ."
+                            meta="Two-Sided Loop · /seller"
+                          >
+                            <Link
+                              href="/seller"
+                              className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                            >
+                              <Store size={14} strokeWidth={1.75} />
+                              <span>Respond as Seller on /seller →</span>
+                            </Link>
+                          </InspectorTooltip>
+                        </div>
+                      ) : null}
+
+                      {deal.status === "quoted" ? (
+                        <div className="space-y-3.5 rounded-[4px] border border-[#141413]/25 bg-[#EBE8E1] p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="font-display text-sm font-bold text-[#141413]">
+                              Seller Binding Quote Received
+                            </div>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${
+                                deal.stock_confirmed
+                                  ? "border-[#166534]/30 bg-[#166534]/10 text-[#166534]"
+                                  : "border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]"
+                              }`}
+                            >
+                              <CheckCircle2 size={12} strokeWidth={1.75} />
+                              <span>
+                                {deal.stock_confirmed
+                                  ? "Stock Confirmed Ready"
+                                  : "Made-to-Order Schedule"}
+                              </span>
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            <div className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] p-3">
+                              <div className="text-[11px] font-medium text-[#74716B]">
+                                Binding Unit Rate
+                              </div>
+                              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#141413]">
+                                ₹{formatInr(deal.quoted_unit_price ?? deal.list_unit_price)}/
+                                {deal.unit}
+                              </div>
+                            </div>
+                            <div className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] p-3">
+                              <div className="text-[11px] font-medium text-[#74716B]">
+                                Order Subtotal
+                              </div>
+                              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#141413]">
+                                ₹{formatInr(deal.quoted_total_inr ?? 0)}
+                              </div>
+                            </div>
+                            <div className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] p-3">
+                              <div className="text-[11px] font-medium text-[#74716B]">
+                                {escrowFeePct}% Escrow &amp; Dispatch
+                              </div>
+                              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#E0441A]">
+                                ₹{formatInr(deal.platform_escrow_fee_inr ?? 0)}
+                              </div>
+                            </div>
+                            <div className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] p-3">
+                              <div className="text-[11px] font-medium text-[#74716B]">
+                                Lead Time
+                              </div>
+                              <div className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#141413]">
+                                {deal.quoted_lead_time_days ?? 2}d NCR delivery
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <p className="text-xs text-[#4A4945]">
+                              Locking Escrow reveals the verified factory name and issues an NCR Gate Pass for Module 2 Dispatch.
+                            </p>
+                            <InspectorTooltip
+                              title="Accept Binding Quote & Lock On-Platform Escrow"
+                              description={`Locks ₹${formatInr(deal.quoted_total_inr ?? 0)} plus ${escrowFeePct}% Escrow & Dispatch Guarantee (₹${formatInr(deal.platform_escrow_fee_inr ?? 0)}), automatically unlocking verified factory identity and NCR Gate Pass.`}
+                              meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/escrow`}
+                            >
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.98 }}
+                                disabled={lockingDealId !== null}
+                                onClick={() => void handleLockEscrow(deal.deal_id)}
+                                className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
+                              >
+                                {isLocking ? (
+                                  <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
+                                ) : (
+                                  <ShieldCheck size={14} strokeWidth={1.75} />
+                                )}
+                                <span>
+                                  {isLocking
+                                    ? "Locking Escrow..."
+                                    : "Accept Quote & Lock On-Platform Escrow"}
+                                </span>
+                              </motion.button>
+                            </InspectorTooltip>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {deal.status === "escrow_locked" || deal.status === "pickup_dispatched" ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3.5">
+                          <div className="font-mono text-xs text-[#4A4945] tabular-nums">
+                            Locked Total{" "}
+                            <span className="font-semibold text-[#141413]">
+                              ₹{formatInr(deal.quoted_total_inr ?? 0)}
+                            </span>{" "}
+                            + ₹{formatInr(deal.platform_escrow_fee_inr ?? 0)} guarantee
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <InspectorTooltip
+                              title="Dispatch Verified Order in 3D NCR Sim"
+                              description={`Hands off unlocked factory ${deal.supplier_real_name || deal.supplier_masked_name} (${deal.city} · ${deal.zone_id}) with Gate Pass ${deal.gate_pass_code ?? "issued"} directly to Module 2 Dispatch Simulator.`}
+                              meta={`Module 1 → Module 2 · Hub ${deal.zone_id}`}
+                            >
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.97 }}
+                                onClick={() => handleDispatchDeal(deal)}
+                                className="group mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                              >
+                                <Truck
+                                  size={14}
+                                  strokeWidth={1.75}
+                                  className="text-[#E0441A] transition-colors group-hover:text-white"
+                                />
+                                <span>Dispatch Verified Order in 3D NCR Sim →</span>
+                              </motion.button>
+                            </InspectorTooltip>
+
+                            <InspectorTooltip
+                              title="Confirm Delivery & Release Escrow"
+                              description="Marks the consignment as delivered, releases Escrow funds to the verified factory, and increments observed fulfilment reliability telemetry."
+                              meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/fulfil`}
+                            >
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.97 }}
+                                disabled={fulfillingDealId !== null}
+                                onClick={() => void handleConfirmDelivery(deal.deal_id)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#166534] bg-[#166534] px-3.5 py-2 text-xs font-semibold text-[#F5F3EE] transition-colors hover:bg-[#14532D] disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]/50"
+                              >
+                                {isFulfilling ? (
+                                  <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
+                                ) : (
+                                  <CheckCircle2 size={14} strokeWidth={1.75} />
+                                )}
+                                <span>
+                                  {isFulfilling
+                                    ? "Releasing Escrow..."
+                                    : "Confirm Delivery & Release Escrow"}
+                                </span>
+                              </motion.button>
+                            </InspectorTooltip>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {deal.status === "delivered" ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#166534]/30 bg-[#166534]/10 p-3.5 text-xs">
+                          <div className="flex items-center gap-2 font-medium text-[#166534]">
+                            <CheckCircle2 size={15} strokeWidth={1.75} />
+                            <span>
+                              Delivery confirmed · Escrow {deal.escrow_ref ?? ""} (₹
+                              {formatInr(deal.quoted_total_inr ?? 0)}) released to{" "}
+                              {deal.supplier_real_name || deal.supplier_masked_name}.
+                            </span>
+                          </div>
+                          <InspectorTooltip
+                            title="Replay Corridor in 3D NCR Sim"
+                            description="Inspect the completed factory corridor in Module 2 3D NCR Dispatch Simulator."
+                            meta={`Route · /dispatch (${deal.zone_id})`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleDispatchDeal(deal)}
+                              className="mf-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                            >
+                              <Truck size={13} strokeWidth={1.75} />
+                              <span>Inspect Route in 3D NCR Sim →</span>
+                            </button>
+                          </InspectorTooltip>
+                        </div>
+                      ) : null}
+
+                      {/* Anti-Leakage Guarded Negotiation Thread */}
+                      <div className="space-y-3 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CFCAC0] pb-2.5">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141413]">
+                            <ShieldCheck size={14} strokeWidth={1.75} className="text-[#166534]" />
+                            <span>Anti-Leakage Guarded Negotiation Thread</span>
+                          </div>
+                          <span className="font-mono text-[10.5px] text-[#74716B]">
+                            Phone · WhatsApp · Email · UPI auto-redacted server-side
+                          </span>
+                        </div>
+
+                        {deal.messages.length === 0 ? (
+                          <p className="py-2 text-xs text-[#74716B]">
+                            No messages yet. Ask about batch certificates, GST invoicing, or test the redaction shield below.
+                          </p>
+                        ) : (
+                          <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                            {deal.messages.map((msg) => {
+                              const isBuyer = msg.sender_role === "buyer";
+                              const isSystem = msg.sender_role === "system";
+                              const ts = formatMessageTime(msg.created_at);
+                              return (
+                                <div
+                                  key={msg.id}
+                                  className={`rounded-[4px] border p-2.5 text-xs ${
+                                    isSystem
+                                      ? "border-[#166534]/30 bg-[#166534]/[0.07]"
+                                      : isBuyer
+                                      ? "border-[#CFCAC0] bg-[#F5F3EE]"
+                                      : "border-[#141413]/20 bg-[#F5F3EE]"
+                                  }`}
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10.5px]">
+                                      <span
+                                        className={`font-semibold ${
+                                          isSystem
+                                            ? "text-[#166534]"
+                                            : isBuyer
+                                            ? "text-[#141413]"
+                                            : "text-[#E0441A]"
+                                        }`}
+                                      >
+                                        {msg.sender_label}
+                                      </span>
+                                      <span className="text-[#74716B]">·</span>
+                                      <span className="capitalize text-[#74716B]">
+                                        {msg.sender_role}
+                                      </span>
+                                      {msg.redacted ? (
+                                        <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#B91C1C]/30 bg-[#B91C1C]/10 px-1.5 py-0.5 font-semibold text-[#B91C1C]">
+                                          <ShieldAlert size={10} strokeWidth={2} />
+                                          <span>
+                                            Shield Redacted
+                                            {msg.reasons.length > 0
+                                              ? ` · ${msg.reasons
+                                                  .map((r) => r.replace(/_/g, " "))
+                                                  .join(", ")}`
+                                              : ""}
+                                          </span>
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    {ts ? (
+                                      <span className="font-mono text-[10px] tabular-nums text-[#74716B]">
+                                        {ts}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <p className="mt-1.5 leading-relaxed text-[#141413]">
+                                    {renderGuardedMessageText(msg.text)}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {recentRedactionReasons ? (
+                          <div className="flex items-center gap-2 rounded-[4px] border border-[#E0441A]/35 bg-[#E0441A]/10 px-3 py-2 font-mono text-[11px] text-[#141413]">
+                            <ShieldAlert
+                              size={14}
+                              strokeWidth={1.75}
+                              className="shrink-0 text-[#E0441A]"
+                            />
+                            <span>
+                              Anti-Leakage Shield intercepted off-platform contact (
+                              {recentRedactionReasons.map((r) => r.replace(/_/g, " ")).join(", ")})
+                              and incremented block count.
+                            </span>
+                          </div>
+                        ) : null}
+
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handleSendDealMessage(deal.deal_id);
+                          }}
+                          className="flex flex-wrap items-center gap-2 pt-1"
+                        >
+                          <label htmlFor={`deal-msg-${deal.deal_id}`} className="sr-only">
+                            Message supplier in deal room {deal.deal_id}
+                          </label>
+                          <input
+                            id={`deal-msg-${deal.deal_id}`}
+                            type="text"
+                            maxLength={800}
+                            value={draft}
+                            onChange={(e) =>
+                              setMessageDrafts((prev) => ({
+                                ...prev,
+                                [deal.deal_id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Ask about COA sheet, pallet packaging, or GST billing..."
+                            className="mf-input min-w-[220px] flex-1 px-3 py-2 text-xs"
+                          />
+                          <InspectorTooltip
+                            title="Send Guarded Buyer Message"
+                            description="Posts your message into the on-platform negotiation thread after running server-side PII and off-platform contact redaction."
+                            meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/messages`}
+                          >
+                            <button
+                              type="submit"
+                              disabled={isSendingMsg || !draft.trim()}
+                              className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                            >
+                              {isSendingMsg ? (
+                                <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
+                              ) : (
+                                <Send size={13} strokeWidth={1.75} />
+                              )}
+                              <span>Send</span>
+                            </button>
+                          </InspectorTooltip>
+
+                          <InspectorTooltip
+                            title="Test Leakage Shield"
+                            description={`Sends "${LEAKAGE_TEST_MESSAGE}" to verify live server-side redaction of phone numbers and WhatsApp cash-discount solicitation.`}
+                            meta="Live Anti-Leakage Proof"
+                          >
+                            <button
+                              type="button"
+                              disabled={isTestingShield || isSendingMsg}
+                              onClick={() =>
+                                void handleSendDealMessage(
+                                  deal.deal_id,
+                                  LEAKAGE_TEST_MESSAGE,
+                                  true
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/45 bg-[#E0441A]/10 px-3 py-2 font-mono text-[11px] font-semibold text-[#E0441A] transition-colors hover:bg-[#E0441A] hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
+                            >
+                              {isTestingShield ? (
+                                <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
+                              ) : (
+                                <ShieldAlert size={13} strokeWidth={1.75} />
+                              )}
+                              <span>
+                                {isTestingShield ? "Redacting..." : "Test Leakage Shield"}
+                              </span>
+                            </button>
+                          </InspectorTooltip>
+                        </form>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

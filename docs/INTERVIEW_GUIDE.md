@@ -78,4 +78,34 @@ Batching intentionally holds incoming requests for `batch_window_seconds` (defau
    - Three separate signals: Stage A `diagnose_no_match()` isolates catalog/MOQ/city gaps; Stage B separates `response_probability` from `reliability`; and `mf_feedback` logs explicit buyer actions (`quoted`, `accepted`, `rejected`) separately from synthetic estimates.
 7. **"What are MarketFlow's honest limitations today, and how would you scale it to production?"**
    - **Limitations:** Synthetic supplier records & Haversine ETA proxies (both badged `Simulated Proxy`), rule-based incentives instead of contextual bandits/RL, and bounded per-request simulation rather than an always-on WebSocket dispatch engine.
-   - **Production path:** Replace CSV with live Postgres + `pgvector` embeddings (`001_initial_schema.sql`), swap `eta.py` for an OSRM/Mapbox matrix API, enable cloud LLM extraction for long-tail categories, and run continuous dispatch on a stateful worker.
+8. **"How do you prevent buyers and sellers from leaving the platform (disintermediation / platform leakage)?"** *(Critical IndiaMART / Udaan / B2B APM Question)*
+   - Showing raw supplier phone numbers/company contacts before transaction lock causes immediate WhatsApp leakage—killing take-rate, payment visibility, and verified fulfilment data.
+   - MarketFlow solves this end-to-end across **4 structural lock-in layers** (`/procurement` Buyer Deal Room ↔ `/seller` Seller Hub, persisted in Supabase `marketflow_seller_listings` & `marketflow_deals`):
+     1. **Double-Blind Identity Masking Until Escrow Lock (`anti_leakage.py`, `service.py`):** Before Escrow locks, buyers only see `VERIFIED-NCR-S01 · Noida Cluster` (`supplier_real_name: null` enforced server-side) and sellers only see `BUYER-NCR-7F2A`.
+     2. **Server-Side Contact-Leakage Redaction Engine (`sanitize_deal_message`):** Every negotiation message and seller quote note is scanned server-side BEFORE persistence—redacting raw/spaced/spelled-out phone numbers (`+91...`, `9876543210`, `nine eight seven...`), emails, UPI handles (`@okhdfcbank`, `@ybl`), WhatsApp/Telegram bypass phrases, and external URLs into `[REDACTED · ON-PLATFORM GUARD]` while preserving real industrial specs (`500 kg`, `SS304`, `2026`), and incrementing `leakage_blocked_count`.
+     3. **Economic & Operational Lock-In (Why Both Sides *Want* to Stay):** Locking a binding seller quote under MarketFlow's transparent `1.5%` **Escrow + Verified NCR Dispatch Guarantee** (`MF-ESC-...`) protects the buyer from advance-payment fraud, protects the seller from payment default, and unlocks the **NCR Gate Pass (`NCR-GP-...`)** directly into Module 2's 8-second Kuhn-Munkres fleet pickup.
+     4. **Observed Telemetry Flywheel:** Live seller SKUs published on `/seller` enter Module 1 matching immediately; seller quotes update real observed `avg_response_seconds` & `response_probability`, while confirmed Escrow deliveries update real observed `reliability` separately—rewarding honest on-platform fulfilment with higher future rank velocity.
+9. **"How is the production deployment hardened against cyberattacks and scraping/abuse?"**
+   - **Pure-ASGI Streaming Guard (`backend/app/shared/security.py`):** Enforces a hard **64 KB (`HTTP 413`)** streaming payload ceiling mid-stream before full RAM buffering (preventing chunked-encoding OOM DoS).
+   - **Spoof-Resistant Per-IP Rate Limiting (`HTTP 429` + `Retry-After`):** Reads Vercel's trusted edge IP headers in production (and socket peer locally—immune to rotating forged `X-Forwarded-For` headers), enforcing `180 req/min` across `/api/*` and a strict **5-attempt / 5-minute brute-force lockout** across `/admin/login`, `/admin/session`, and `/export` (both Bearer and `x-admin-key`).
+   - **Full OWASP Headers & Surface Reduction (`frontend/next.config.ts`, `main.py`):** Strict `Content-Security-Policy`, `HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cache-Control: no-store` on telemetry routes, stripped `X-Powered-By`, and disabled `/docs` & `/openapi.json` (`404`) in production.
+
+---
+
+## 6. Two-Sided Architecture Flow (Buyer ↔ Anti-Leakage Escrow ↔ Seller ↔ NCR Dispatch)
+
+```text
+[Seller Hub /seller]                          [Buyer Workbench /procurement]
+  Publish live SKU / toggle stock  ──────────►  Module 1 Eligibility + 7-Weight Ranker
+  (Supabase marketflow_seller_listings)         (Shows VERIFIED-NCR-* masked handle only)
+                                                       │
+  Incoming RFQ Inbox ◄───── Masked Deal Room ──────────┘  "Request On-Platform Quote"
+  (Sees BUYER-NCR-* only)   (Anti-Leakage Regex scrubs
+        │                    phones, WhatsApp, UPI, emails)
+        ▼
+  Submit Binding ₹ Quote ──► Buyer compares quote & clicks "Lock On-Platform Escrow"
+  (Updates observed speed)   (Generates MF-ESC-* & NCR-GP-* Gate Pass; unlocks factory ID)
+                                                       │
+  Mark Ready / Dispatch ◄─── Auto-Handoff to Module 2 ─┘  [3D NCR Dispatch /dispatch]
+  Confirm Delivery ────────► Escrow released + observed reliability boosted independently
+```

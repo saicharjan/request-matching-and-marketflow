@@ -35,6 +35,14 @@ const NAV_ITEMS = [
     tipMeta: "POST /api/v1/procurement/match",
   },
   {
+    href: "/seller",
+    label: "Seller Hub",
+    tipTitle: "Seller Hub · Live Listings & Quote Inbox",
+    tipDesc:
+      "List Delhi NCR industrial SKUs, toggle live inventory, respond to masked buyer RFQs with binding quotes, and manage Escrow-locked orders.",
+    tipMeta: "Two-Sided Supply Portal",
+  },
+  {
     href: "/dispatch",
     label: "NCR Dispatch",
     tipTitle: "Module 2 · Real-Time 3D NCR Dispatch Simulator",
