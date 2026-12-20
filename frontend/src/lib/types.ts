@@ -87,6 +87,7 @@ export type DealMessage = {
 
 export type MarketplaceDeal = {
   deal_id: string;
+  rfq_group_id?: string | null;
   session_id: string | null;
   buyer_alias: string;
   supplier_id: string;
@@ -130,6 +131,7 @@ export type MarketplaceSummary = {
   escrow_gmv_inr: number;
   leakage_attempts_blocked: number;
   escrow_fee_rate: number;
+  registered_seller_accounts?: number;
 };
 
 export type ZoneInfo = {

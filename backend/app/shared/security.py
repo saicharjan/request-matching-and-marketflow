@@ -141,6 +141,8 @@ class SlidingWindowRateLimiter:
 
 API_RATE_LIMITER = SlidingWindowRateLimiter(max_requests=180, window_seconds=60)
 ADMIN_LOGIN_LIMITER = SlidingWindowRateLimiter(max_requests=5, window_seconds=300)
+SELLER_LOGIN_LIMITER = SlidingWindowRateLimiter(max_requests=5, window_seconds=300)
+SELLER_REGISTER_LIMITER = SlidingWindowRateLimiter(max_requests=5, window_seconds=300)
 
 
 class _PayloadTooLargeError(Exception):
@@ -160,7 +162,7 @@ def _build_security_headers(path: str) -> list[tuple[bytes, bytes]]:
         headers.append(
             (b"strict-transport-security", b"max-age=63072000; includeSubDomains; preload")
         )
-    if path.startswith("/api/v1/telemetry"):
+    if path.startswith("/api/v1/telemetry") or path.startswith("/api/v1/marketplace"):
         headers.append((b"cache-control", b"no-store, max-age=0"))
     return headers
 

@@ -28,6 +28,29 @@ ESCROW_FEE_RATE = 0.015  # 1.5% transparent escrow + verified NCR dispatch guara
 
 PRODUCT_NAME_MAP = {slug: display for slug, display, _ in PRODUCTS}
 
+_CANONICAL_UNIT_MAP = {
+    "kg": "kg",
+    "kgs": "kg",
+    "kilogram": "kg",
+    "kilograms": "kg",
+    "piece": "piece",
+    "pieces": "piece",
+    "pcs": "piece",
+    "sheet": "sheet",
+    "sheets": "sheet",
+    "meter": "meter",
+    "meters": "meter",
+    "metre": "meter",
+    "metres": "meter",
+}
+
+
+def normalize_listing_unit(raw_unit: str) -> str:
+    clean = (raw_unit or "").strip().lower()
+    if clean not in _CANONICAL_UNIT_MAP:
+        raise ValueError(f"Unsupported unit: {raw_unit!r}")
+    return _CANONICAL_UNIT_MAP[clean]
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -225,8 +248,41 @@ class TwoSidedMarketplaceService:
             for r in remote:
                 if isinstance(r, dict) and r.get("id"):
                     lid = str(r["id"])
-                    if _is_remote_newer_or_equal(r, self._live_listings.get(lid)):
-                        self._live_listings[lid] = _strip_private_listing_fields(r)
+                    prev = self._live_listings.get(lid)
+                    if _is_remote_newer_or_equal(r, prev):
+                        # Preserve internal owner_email if remote public RPC omitted it
+                        preserved_owner = r.get("owner_email") or (prev.get("owner_email") if prev else None)
+                        merged = dict(r)
+                        if preserved_owner:
+                            merged["owner_email"] = preserved_owner
+                        self._live_listings[lid] = merged
+
+    def get_live_owner_map(self) -> dict[str, str]:
+        with self._lock:
+            return {
+                lid: str(row.get("owner_email") or "")
+                for lid, row in self._live_listings.items()
+                if row.get("owner_email")
+            }
+
+    def _get_or_seed_deal_locked(self, deal_id: str) -> dict[str, Any]:
+        existing = self._deals.get(deal_id)
+        if existing is not None:
+            return existing
+        # Cold serverless fallback: hydrate demo seeds if DB had no live deals yet
+        if not self._deals and not os.environ.get("PYTEST_CURRENT_TEST"):
+            for seed in _build_seed_demo_deals():
+                self._deals[seed["deal_id"]] = seed
+            existing = self._deals.get(deal_id)
+            if existing is not None:
+                return existing
+        raise KeyError(f"Deal {deal_id} not found")
+
+    def get_deal_supplier_id(self, deal_id: str) -> str:
+        self._sync_remote_deals()
+        with self._lock:
+            deal = self._get_or_seed_deal_locked(deal_id)
+            return str(deal["supplier_id"])
 
     def _merged_listings_locked(self) -> list[dict[str, Any]]:
         """Must be called while holding self._lock (or after _sync_remote_listings)."""
@@ -336,12 +392,14 @@ class TwoSidedMarketplaceService:
         with self._lock:
             existing_map = {item["id"]: item for item in self._merged_listings_locked()}
             prev = existing_map.get(listing_id, {})
+            prev_internal = self._live_listings.get(listing_id, {})
+            canonical_unit = normalize_listing_unit(str(payload["unit"]))
 
             db_row = {
                 "id": listing_id,
                 "masked_code": prev.get("masked_code") or masked_supplier_handle(listing_id, clean_city),
                 "name": clean_name,
-                "owner_email": payload.get("owner_email"),
+                "owner_email": payload.get("owner_email") or prev_internal.get("owner_email"),
                 "product": product_slug,
                 "product_name": PRODUCT_NAME_MAP[product_slug],
                 "specs": specs,
@@ -349,7 +407,7 @@ class TwoSidedMarketplaceService:
                 "capacity": capacity,
                 "availability": str(payload["availability"]),
                 "unit_price": float(payload["unit_price"]),
-                "unit": str(payload["unit"]).strip(),
+                "unit": canonical_unit,
                 "city": clean_city,
                 "serviceable": serviceable,
                 "lead_time_days": int(payload["lead_time_days"]),
@@ -362,8 +420,9 @@ class TwoSidedMarketplaceService:
                 "is_live_seller": True,
                 "updated_at": _now_iso(),
             }
+            # Keep owner_email internally; always strip on public return & telemetry
+            self._live_listings[listing_id] = dict(db_row)
             public_row = _strip_private_listing_fields(db_row)
-            self._live_listings[listing_id] = public_row
 
         self._save_remote_listing(db_row)
         _persist_telemetry_line("seller_listing_upserted", public_row)
@@ -378,12 +437,18 @@ class TwoSidedMarketplaceService:
             target = existing_map.get(supplier_id)
             if not target:
                 raise KeyError(f"Supplier {supplier_id} not found")
-            updated = _strip_private_listing_fields(
-                {**target, "availability": availability, "is_live_seller": True, "updated_at": _now_iso()}
-            )
-            self._live_listings[supplier_id] = updated
-        self._save_remote_listing(updated)
-        return dict(updated)
+            prev_internal = self._live_listings.get(supplier_id, {})
+            db_updated = {
+                **target,
+                "owner_email": prev_internal.get("owner_email"),
+                "availability": availability,
+                "is_live_seller": True,
+                "updated_at": _now_iso(),
+            }
+            self._live_listings[supplier_id] = db_updated
+            public_updated = _strip_private_listing_fields(db_updated)
+        self._save_remote_listing(db_updated)
+        return dict(public_updated)
 
     def _bump_seller_telemetry_locked(
         self,
@@ -397,7 +462,10 @@ class TwoSidedMarketplaceService:
         target = existing_map.get(supplier_id)
         if not target:
             return None
-        updated = _strip_private_listing_fields(dict(target))
+        prev_internal = self._live_listings.get(supplier_id, {})
+        updated = dict(target)
+        if prev_internal.get("owner_email"):
+            updated["owner_email"] = prev_internal["owner_email"]
         if response_seconds is not None:
             prev_n = int(updated.get("observed_quotes") or 0)
             prev_avg = updated.get("avg_response_seconds")
@@ -453,6 +521,7 @@ class TwoSidedMarketplaceService:
         unlocked = deal.get("status") in ("escrow_locked", "pickup_dispatched", "delivered")
         return {
             "deal_id": deal["deal_id"],
+            "rfq_group_id": deal.get("rfq_group_id"),
             "session_id": deal.get("session_id"),
             "buyer_alias": deal["buyer_alias"],
             "supplier_id": deal["supplier_id"],
@@ -509,6 +578,7 @@ class TwoSidedMarketplaceService:
         initial_note: str | None = None,
         session_id: str | None = None,
         buyer_visitor_id: str | None = None,
+        rfq_group_id: str | None = None,
     ) -> tuple[dict[str, Any], list[str]]:
         self._sync_remote_listings()
         with self._lock:
@@ -562,6 +632,7 @@ class TwoSidedMarketplaceService:
 
             deal = {
                 "deal_id": deal_id,
+                "rfq_group_id": rfq_group_id,
                 "session_id": session_id,
                 "buyer_alias": buyer_alias,
                 "buyer_visitor_id": buyer_visitor_id,
@@ -597,8 +668,172 @@ class TwoSidedMarketplaceService:
             self._deals[deal_id] = deal
 
         self._save_remote_deal(deal)
-        _persist_telemetry_line("deal_created", {"deal_id": deal_id, "supplier_id": supplier_id, "city": deal["city"], "quantity": qty})
+        _persist_telemetry_line("deal_created", {"deal_id": deal_id, "rfq_group_id": rfq_group_id, "supplier_id": supplier_id, "city": deal["city"], "quantity": qty})
         return self.project_deal_for_role(deal, "buyer"), triggered
+
+    def broadcast_deal_rooms(
+        self,
+        *,
+        supplier_ids: list[str],
+        product: str,
+        product_name: str,
+        specs: list[str],
+        quantity: float,
+        unit: str,
+        city: str,
+        initial_note: str | None = None,
+        session_id: str | None = None,
+        buyer_visitor_id: str | None = None,
+    ) -> tuple[str, list[dict[str, Any]], list[str]]:
+        """Atomically validate ALL target suppliers upfront, then broadcast under one shared rfq_group_id."""
+        unique_ids: list[str] = []
+        for sid in supplier_ids:
+            clean = sid.strip()
+            if clean and clean not in unique_ids:
+                unique_ids.append(clean)
+        if not unique_ids:
+            raise ValueError("Select at least one eligible supplier to broadcast.")
+        if len(unique_ids) > 5:
+            unique_ids = unique_ids[:5]
+
+        self._sync_remote_listings()
+        qty = float(quantity)
+        group_id = f"RFQ-GRP-{uuid.uuid4().hex[:6].upper()}"
+        created_raw: list[dict[str, Any]] = []
+        all_reasons: list[str] = []
+
+        with self._lock:
+            listings_map = {item["id"]: item for item in self._merged_listings_locked()}
+            # Upfront all-or-nothing validation (prevents partial orphan deals!)
+            resolved_suppliers: list[dict[str, Any]] = []
+            for sid in unique_ids:
+                sup = listings_map.get(sid)
+                if not sup:
+                    raise KeyError(f"Supplier {sid} not found")
+                if sup.get("availability") == "unknown":
+                    raise ValueError(f"Supplier {sid} is currently paused / stock unavailable.")
+                moq = float(sup["moq"])
+                cap = float(sup["capacity"])
+                if qty < moq or qty > cap:
+                    raise ValueError(
+                        f"Quantity ({qty:g}) is outside supplier {sid} bounds (MOQ {moq:g} – capacity {cap:g})."
+                    )
+                resolved_suppliers.append(sup)
+
+            clean_note = ""
+            if initial_note and initial_note.strip():
+                clean_note, all_reasons = sanitize_deal_message(initial_note)
+
+            now = _now_iso()
+            for sup in resolved_suppliers:
+                sid = str(sup["id"])
+                clean_city, city_reasons = sanitize_deal_message(city or str(sup["city"]))
+                if not clean_city or city_reasons:
+                    clean_city = str(sup["city"])
+                canonical_specs = sorted(
+                    set(sanitize_metadata_list([str(s) for s in specs])) | set(sup.get("specs") or [])
+                )[:10]
+                deal_id = f"MF-DEAL-{uuid.uuid4().hex[:6].upper()}"
+                buyer_alias = masked_buyer_handle(buyer_visitor_id or session_id or deal_id)
+                masked_sup = sup.get("masked_code") or masked_supplier_handle(sid, str(sup["city"]))
+                messages: list[dict[str, Any]] = []
+                if clean_note:
+                    messages.append(
+                        {
+                            "id": f"msg-{uuid.uuid4().hex[:8]}",
+                            "sender_role": "buyer",
+                            "sender_label": buyer_alias,
+                            "text": clean_note,
+                            "redacted": bool(all_reasons),
+                            "reasons": list(all_reasons),
+                            "created_at": now,
+                        }
+                    )
+                deal = {
+                    "deal_id": deal_id,
+                    "rfq_group_id": group_id,
+                    "session_id": session_id,
+                    "buyer_alias": buyer_alias,
+                    "buyer_visitor_id": buyer_visitor_id,
+                    "supplier_id": sid,
+                    "supplier_masked_name": masked_sup,
+                    "supplier_real_name": str(sup["name"]),
+                    "product": str(sup["product"]),
+                    "product_name": str(sup["product_name"]),
+                    "specs": canonical_specs,
+                    "quantity": qty,
+                    "unit": str(sup["unit"]),
+                    "city": clean_city,
+                    "zone_id": map_city_to_zone_id(clean_city),
+                    "status": "rfq_sent",
+                    "list_unit_price": float(sup["unit_price"]),
+                    "quoted_unit_price": None,
+                    "quoted_total_inr": None,
+                    "platform_escrow_fee_inr": None,
+                    "quoted_lead_time_days": None,
+                    "stock_confirmed": False,
+                    "escrow_ref": None,
+                    "gate_pass_code": None,
+                    "leakage_blocked_count": 1 if all_reasons else 0,
+                    "messages": messages,
+                    "created_at": now,
+                    "quoted_at": None,
+                    "escrow_locked_at": None,
+                    "dispatched_at": None,
+                    "delivered_at": None,
+                    "updated_at": now,
+                    "is_demo_seed": False,
+                }
+                self._deals[deal_id] = deal
+                created_raw.append(deal)
+
+        for deal in created_raw:
+            self._save_remote_deal(deal)
+            _persist_telemetry_line(
+                "deal_created",
+                {"deal_id": deal["deal_id"], "rfq_group_id": group_id, "supplier_id": deal["supplier_id"], "city": deal["city"], "quantity": qty},
+            )
+        return group_id, [self.project_deal_for_role(d, "buyer") for d in created_raw], all_reasons
+
+    def cancel_deal_and_refund(self, deal_id: str, reason: str | None = None) -> dict[str, Any]:
+        """Cancel a pre-pickup deal and issue instant simulated Escrow refund if already locked."""
+        self._sync_remote_deals()
+        with self._lock:
+            existing = self._get_or_seed_deal_locked(deal_id)
+            if existing["status"] in ("pickup_dispatched", "delivered", "cancelled"):
+                raise ValueError(f"Deal cannot be cancelled once status is {existing['status']!r}.")
+            deal = dict(existing)
+            was_escrow = deal["status"] == "escrow_locked"
+            now = _now_iso()
+            messages = list(deal.get("messages") or [])
+            clean_reason, _ = sanitize_deal_message(reason or "Buyer cancelled order before fleet pickup.")
+            messages.append(
+                {
+                    "id": f"msg-{uuid.uuid4().hex[:8]}",
+                    "sender_role": "system",
+                    "sender_label": "MARKETFLOW ESCROW GUARD",
+                    "text": (
+                        f"Order cancelled pre-pickup. Simulated Escrow ({deal['escrow_ref']}) refunded in full to buyer. Reason: {clean_reason}"
+                        if was_escrow
+                        else f"RFQ Deal Room closed by buyer prior to Escrow Lock. Reason: {clean_reason}"
+                    ),
+                    "redacted": False,
+                    "reasons": [],
+                    "created_at": now,
+                }
+            )
+            deal.update(
+                {
+                    "status": "cancelled",
+                    "updated_at": now,
+                    "messages": messages[-40:],
+                }
+            )
+            self._deals[deal_id] = deal
+
+        self._save_remote_deal(deal)
+        _persist_telemetry_line("deal_cancelled", {"deal_id": deal_id, "escrow_refunded": was_escrow})
+        return self.project_deal_for_role(deal, "buyer")
 
     def submit_seller_quote(
         self,
@@ -612,9 +847,7 @@ class TwoSidedMarketplaceService:
         self._sync_remote_deals()
         updated_listing: dict[str, Any] | None = None
         with self._lock:
-            existing = self._deals.get(deal_id)
-            if not existing:
-                raise KeyError(f"Deal {deal_id} not found")
+            existing = self._get_or_seed_deal_locked(deal_id)
             if existing["status"] not in ("rfq_sent", "quoted"):
                 raise ValueError(f"Cannot submit quote when deal status is {existing['status']!r}")
 
@@ -695,9 +928,9 @@ class TwoSidedMarketplaceService:
 
         self._sync_remote_deals()
         with self._lock:
-            existing = self._deals.get(deal_id)
-            if not existing:
-                raise KeyError(f"Deal {deal_id} not found")
+            existing = self._get_or_seed_deal_locked(deal_id)
+            if existing["status"] in ("cancelled", "delivered"):
+                raise ValueError(f"Messaging is closed once deal status is {existing['status']!r}.")
             deal = dict(existing)
             now = _now_iso()
             messages = list(deal.get("messages") or [])
@@ -730,9 +963,7 @@ class TwoSidedMarketplaceService:
         """Atomically lock On-Platform Escrow & unlock NCR Gate Pass."""
         self._sync_remote_deals()
         with self._lock:
-            existing = self._deals.get(deal_id)
-            if not existing:
-                raise KeyError(f"Deal {deal_id} not found")
+            existing = self._get_or_seed_deal_locked(deal_id)
             if existing["status"] != "quoted":
                 raise ValueError("Escrow can only be locked after the seller submits a binding on-platform quote.")
             deal = dict(existing)
@@ -774,9 +1005,7 @@ class TwoSidedMarketplaceService:
         self._sync_remote_deals()
         updated_listing: dict[str, Any] | None = None
         with self._lock:
-            existing = self._deals.get(deal_id)
-            if not existing:
-                raise KeyError(f"Deal {deal_id} not found")
+            existing = self._get_or_seed_deal_locked(deal_id)
             deal = dict(existing)
             now = _now_iso()
             messages = list(deal.get("messages") or [])

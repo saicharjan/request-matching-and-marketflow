@@ -246,3 +246,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
     transition: none !important;
   }
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #141413 !important;
+  }
+}

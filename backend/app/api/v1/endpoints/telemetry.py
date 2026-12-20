@@ -10,6 +10,8 @@ from typing import Any, Literal
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from app.modules.marketplace.seller_auth import SELLER_ACCOUNTS
+from app.modules.marketplace.service import MARKETPLACE
 from app.shared.security import ADMIN_LOGIN_LIMITER, client_ip_from_request
 from app.shared.store import STORE, supabase_ping
 
@@ -76,15 +78,15 @@ def _verify_admin_credentials(
         token = authorization[7:].strip()
         if "." in token:
             b64, sig = token.rsplit(".", 1)
-            expected_sig = hmac.new(_admin_signing_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
-            if hmac.compare_digest(sig, expected_sig):
-                try:
+            try:
+                expected_sig = hmac.new(_admin_signing_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+                if hmac.compare_digest(sig, expected_sig):
                     padded = b64 + "=" * (-len(b64) % 4)
                     data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
                     if data.get("role") == "admin" and int(data.get("exp", 0)) > int(time.time()):
                         return expected_key
-                except (ValueError, TypeError, json.JSONDecodeError):
-                    pass
+            except (ValueError, TypeError, UnicodeEncodeError, json.JSONDecodeError):
+                pass
 
     if x_admin_key is not None:
         ip = client_ip_from_request(request)
@@ -188,4 +190,9 @@ def export_telemetry(
     verified_key = _verify_admin_credentials(request, authorization, x_admin_key)
     snap = STORE.export_snapshot(admin_key=verified_key)
     snap["supabase"] = supabase_ping()
+    deals = MARKETPLACE.list_deals(role="seller")
+    summary = MARKETPLACE.marketplace_summary(deals=deals)
+    summary["registered_seller_accounts"] = SELLER_ACCOUNTS.account_count()
+    snap["marketplace_summary"] = summary
+    snap["marketplace_deals"] = deals[:30]
     return snap

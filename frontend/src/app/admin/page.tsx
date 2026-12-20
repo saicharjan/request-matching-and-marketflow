@@ -8,12 +8,16 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
+  KeyRound,
   Loader2,
   Lock,
+  LockOpen,
   MessageSquare,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
+  Store,
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -25,6 +29,7 @@ import {
   isAdminAuthenticated,
   loginAdmin,
 } from "@/lib/admin";
+import type { MarketplaceDeal, MarketplaceSummary } from "@/lib/types";
 
 type CustomerRow = {
   id: string;
@@ -65,18 +70,65 @@ type AdminExportPayload = {
   match_events: Record<string, unknown>[];
   feedback: Record<string, unknown>[];
   simulation_runs: Record<string, unknown>[];
+  marketplace_summary?: MarketplaceSummary;
+  marketplace_deals?: MarketplaceDeal[];
 };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+function formatInr(amount: number): string {
+  if (!Number.isFinite(amount)) return "0";
+  return Number.isInteger(amount)
+    ? amount.toLocaleString("en-IN")
+    : amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function dealStatusBadge(status: MarketplaceDeal["status"]): { label: string; className: string } {
+  switch (status) {
+    case "rfq_sent":
+      return {
+        label: "RFQ Sent",
+        className: "border-[#CFCAC0] bg-[#E2DED5] text-[#4A4945]",
+      };
+    case "quoted":
+      return {
+        label: "Quoted",
+        className: "border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]",
+      };
+    case "escrow_locked":
+      return {
+        label: "Escrow Locked",
+        className: "border-[#166534]/30 bg-[#166534]/10 text-[#166534]",
+      };
+    case "pickup_dispatched":
+      return {
+        label: "Dispatched",
+        className: "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]",
+      };
+    case "delivered":
+      return {
+        label: "Delivered",
+        className: "border-[#166534] bg-[#166534] text-[#F5F3EE]",
+      };
+    case "cancelled":
+      return {
+        label: "Cancelled",
+        className: "border-[#B91C1C]/30 bg-[#B91C1C]/10 text-[#B91C1C]",
+      };
+  }
+}
 
 export default function AdminConsolePage() {
   const [authed, setAuthed] = useState(false);
   const [keyInput, setKeyInput] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [data, setData] = useState<AdminExportPayload | null>(null);
-  const [activeTab, setActiveTab] = useState<"searches" | "customers" | "feedback">("searches");
+  const [activeTab, setActiveTab] = useState<
+    "searches" | "customers" | "feedback" | "marketplace"
+  >("searches");
   const [loading, setLoading] = useState(false);
   const [exportingJson, setExportingJson] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function loadDashboard() {
@@ -150,16 +202,20 @@ export default function AdminConsolePage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setAuthed(false);
-      setError(err instanceof Error ? err.message : "Unauthorized export blocked.");
+      if (!isAdminAuthenticated()) {
+        setAuthed(false);
+        setData(null);
+      }
+      setError(err instanceof Error ? err.message : "Telemetry JSON export failed.");
     } finally {
       setExportingJson(false);
     }
   }
 
   async function downloadCustomersCsv() {
-    if (!authed) return;
+    if (!authed || exportingCsv) return;
     setError(null);
+    setExportingCsv(true);
     try {
       const fresh = await adminFetch<AdminExportPayload>("/api/v1/telemetry/export");
       setData(fresh);
@@ -184,8 +240,13 @@ export default function AdminConsolePage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setAuthed(false);
-      setError(err instanceof Error ? err.message : "Unauthorized CSV export blocked.");
+      if (!isAdminAuthenticated()) {
+        setAuthed(false);
+        setData(null);
+      }
+      setError(err instanceof Error ? err.message : "Customers CSV export failed.");
+    } finally {
+      setExportingCsv(false);
     }
   }
 
@@ -230,6 +291,10 @@ export default function AdminConsolePage() {
         }))
     : [];
 
+  const marketplaceSummary = data?.marketplace_summary;
+  const marketplaceDeals = data?.marketplace_deals ?? [];
+  const escrowFeePct = Number(((marketplaceSummary?.escrow_fee_rate ?? 0.015) * 100).toFixed(2));
+
   const tabs = [
     {
       id: "searches" as const,
@@ -260,6 +325,16 @@ export default function AdminConsolePage() {
       tipDesc:
         "Review chronological Request Quote, Accept, and Reject clicks per supplier ID to audit shortlist conversion and ranking quality.",
       tipMeta: "Tab 3 · Conversion & Rejection Log",
+    },
+    {
+      id: "marketplace" as const,
+      label: "Two-Sided Escrow & Sellers",
+      count: marketplaceDeals.length,
+      icon: Store,
+      tipTitle: "Two-Sided Escrow & Seller Audit Ledger",
+      tipDesc:
+        "Monitor registered seller accounts, live published NCR SKUs, Escrow-protected GMV, anti-leakage PII blocks, and unmasked factory names across every Deal Room.",
+      tipMeta: "Tab 4 · Owner Escrow & Seller Oversight",
     },
   ];
 
@@ -333,7 +408,7 @@ export default function AdminConsolePage() {
             <InspectorTooltip
               title="Verify Admin Credentials"
               description="Exchanges MARKETFLOW_ADMIN_KEY with the backend to issue a signed admin session token unlocking restricted telemetry logs and exports."
-              meta="POST /api/v1/admin/login · Signed Token"
+              meta="POST /api/v1/telemetry/admin/login · Signed Token"
               className="flex w-full"
             >
               <button
@@ -398,11 +473,16 @@ export default function AdminConsolePage() {
           >
             <button
               type="button"
-              onClick={downloadCustomersCsv}
-              className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+              onClick={() => void downloadCustomersCsv()}
+              disabled={exportingCsv}
+              className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
             >
-              <FileSpreadsheet className="size-3.5" strokeWidth={1.75} />
-              <span>Export Customers CSV</span>
+              {exportingCsv ? (
+                <Loader2 className="size-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <FileSpreadsheet className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>{exportingCsv ? "Exporting CSV…" : "Export Customers CSV"}</span>
             </button>
           </InspectorTooltip>
           <InspectorTooltip
@@ -709,6 +789,237 @@ export default function AdminConsolePage() {
                           </td>
                         </tr>
                       ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </motion.div>
+          ) : null}
+
+          {activeTab === "marketplace" ? (
+            <motion.div
+              key="tab-marketplace"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: EASE }}
+              className="space-y-5"
+            >
+              {/* Two-Sided Marketplace KPI Strip */}
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-[6px] border border-[#CFCAC0] bg-[#EBE8E1] p-4">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#74716B]">
+                    <span>Registered Seller Accounts</span>
+                    <Store className="size-3.5 text-[#4A4945]" strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                  <div className="mt-2 font-mono text-2xl leading-none font-semibold tabular-nums text-[#141413]">
+                    {marketplaceSummary?.registered_seller_accounts ?? 0}
+                  </div>
+                  <div className="mt-1.5 text-xs text-[#4A4945]">
+                    Verified GSTIN factory sign-ins
+                  </div>
+                </div>
+
+                <div className="rounded-[6px] border border-[#CFCAC0] bg-[#EBE8E1] p-4">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#74716B]">
+                    <span>Live Published SKUs</span>
+                    <Database className="size-3.5 text-[#141413]" strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                  <div className="mt-2 font-mono text-2xl leading-none font-semibold tabular-nums text-[#141413]">
+                    {marketplaceSummary?.live_seller_listings ?? 0}
+                  </div>
+                  <div className="mt-1.5 text-xs text-[#4A4945]">
+                    of {marketplaceSummary?.total_listings ?? 0} total NCR catalog SKUs
+                  </div>
+                </div>
+
+                <div className="rounded-[6px] border border-[#166534]/30 bg-[#166534]/[0.06] p-4">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#166534]">
+                    <span>Escrow-Protected GMV (₹)</span>
+                    <ShieldCheck className="size-3.5 text-[#166534]" strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                  <div className="mt-2 font-mono text-2xl leading-none font-semibold tabular-nums text-[#166534]">
+                    ₹{formatInr(marketplaceSummary?.escrow_gmv_inr ?? 0)}
+                  </div>
+                  <div className="mt-1.5 text-xs text-[#4A4945]">
+                    {marketplaceSummary?.escrow_protected_orders ?? 0} protected orders · {escrowFeePct}% fee
+                  </div>
+                </div>
+
+                <div className="rounded-[6px] border border-[#E0441A]/30 bg-[#E0441A]/[0.06] p-4">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#E0441A]">
+                    <span>Contact-Leakage Blocks</span>
+                    <ShieldAlert className="size-3.5 text-[#E0441A]" strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                  <div className="mt-2 font-mono text-2xl leading-none font-semibold tabular-nums text-[#E0441A]">
+                    {marketplaceSummary?.leakage_attempts_blocked ?? 0}
+                  </div>
+                  <div className="mt-1.5 text-xs text-[#4A4945]">
+                    Server-side PII redactions enforced
+                  </div>
+                </div>
+              </div>
+
+              {/* Owner Unmasked Audit Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-4 py-2.5 text-xs">
+                <div className="flex items-center gap-2 font-medium text-[#141413]">
+                  <LockOpen className="size-3.5 shrink-0 text-[#166534]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    Owner Compliance Ledger — Masked handles and real factory names shown simultaneously for Escrow oversight
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] tabular-nums text-[#4A4945]">
+                  <span>{marketplaceSummary?.awaiting_seller_quote ?? 0} awaiting quote</span>
+                  <span>·</span>
+                  <span>{marketplaceSummary?.quoted_awaiting_escrow ?? 0} awaiting Escrow</span>
+                </div>
+              </div>
+
+              {/* Owner Audit Table */}
+              {marketplaceDeals.length === 0 ? (
+                <p className="py-10 text-center text-xs text-[#74716B]">
+                  No two-sided marketplace Deal Rooms recorded yet. Broadcast or open a masked RFQ on /procurement to monitor Escrow activity here.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[920px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#CFCAC0] font-mono text-[11px] text-[#74716B]">
+                        <th className="py-2.5 pr-4 font-medium">Deal ID</th>
+                        <th className="py-2.5 pr-4 font-medium">Buyer Alias</th>
+                        <th className="py-2.5 pr-4 font-medium">Supplier (Masked + Real Factory)</th>
+                        <th className="py-2.5 pr-4 font-medium">Product &amp; Qty</th>
+                        <th className="py-2.5 pr-4 font-medium">Status</th>
+                        <th className="py-2.5 pr-4 text-right font-medium">Quoted Total (₹)</th>
+                        <th className="py-2.5 pr-4 font-medium">Escrow Ref / Gate Pass</th>
+                        <th className="py-2.5 text-right font-medium">Leakage Blocks</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#CFCAC0]/75">
+                      {marketplaceDeals.map((deal) => {
+                        const badge = dealStatusBadge(deal.status);
+                        return (
+                          <tr key={deal.deal_id} className="transition-colors hover:bg-[#E2DED5]/55">
+                            <td className="py-3 pr-4 align-top">
+                              <div className="font-mono text-[11px] font-semibold text-[#141413]">
+                                {deal.deal_id}
+                              </div>
+                              {deal.rfq_group_id ? (
+                                <div className="mt-0.5 font-mono text-[10px] font-medium text-[#E0441A]">
+                                  {deal.rfq_group_id}
+                                </div>
+                              ) : null}
+                            </td>
+
+                            <td className="py-3 pr-4 align-top">
+                              <div className="font-mono text-[11px] font-medium text-[#141413]">
+                                {deal.buyer_alias}
+                              </div>
+                              <div className="mt-0.5 font-mono text-[10px] text-[#74716B]">
+                                {deal.city} · {deal.zone_id}
+                              </div>
+                            </td>
+
+                            <td className="py-3 pr-4 align-top">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold text-[#141413]">
+                                  {deal.supplier_real_name || "Unresolved Factory"}
+                                </span>
+                                {deal.identity_unlocked ? (
+                                  <span className="inline-flex items-center gap-0.5 rounded-[3px] border border-[#166534]/30 bg-[#166534]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#166534]">
+                                    <LockOpen className="size-2.5" strokeWidth={2} aria-hidden="true" />
+                                    <span>Buyer Unlocked</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-0.5 rounded-[3px] border border-[#CFCAC0] bg-[#EBE8E1] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[#4A4945]">
+                                    <Lock className="size-2.5" strokeWidth={2} aria-hidden="true" />
+                                    <span>Buyer Masked</span>
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 font-mono text-[10.5px] text-[#74716B]">
+                                {deal.supplier_masked_name} · {deal.supplier_id}
+                              </div>
+                            </td>
+
+                            <td className="py-3 pr-4 align-top">
+                              <div className="font-medium text-[#141413]">{deal.product_name}</div>
+                              <div className="mt-0.5 font-mono text-[10.5px] tabular-nums text-[#4A4945]">
+                                {deal.quantity.toLocaleString("en-IN")} {deal.unit}
+                                {deal.specs.length > 0 ? ` · ${deal.specs.slice(0, 2).join(", ")}` : ""}
+                              </div>
+                            </td>
+
+                            <td className="py-3 pr-4 align-top">
+                              <span
+                                className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${badge.className}`}
+                              >
+                                {badge.label}
+                              </span>
+                            </td>
+
+                            <td className="py-3 pr-4 align-top text-right font-mono tabular-nums">
+                              {deal.quoted_total_inr !== null ? (
+                                <>
+                                  <div className="font-semibold text-[#141413]">
+                                    ₹{formatInr(deal.quoted_total_inr)}
+                                  </div>
+                                  <div className="mt-0.5 text-[10px] text-[#74716B]">
+                                    ₹{formatInr(deal.quoted_unit_price ?? deal.list_unit_price)}/{deal.unit}
+                                    {deal.platform_escrow_fee_inr !== null
+                                      ? ` · +₹${formatInr(deal.platform_escrow_fee_inr)} fee`
+                                      : ""}
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="text-[#74716B]">Pending</div>
+                                  <div className="mt-0.5 text-[10px] text-[#74716B]">
+                                    List ₹{formatInr(deal.list_unit_price)}/{deal.unit}
+                                  </div>
+                                </>
+                              )}
+                            </td>
+
+                            <td className="py-3 pr-4 align-top font-mono text-[10.5px] tabular-nums">
+                              {deal.escrow_ref ? (
+                                <div className="font-semibold text-[#166534]">
+                                  {deal.escrow_ref}
+                                </div>
+                              ) : (
+                                <div className="text-[#74716B]">—</div>
+                              )}
+                              {deal.gate_pass_code ? (
+                                <div className="mt-0.5 inline-flex items-center gap-1 text-[#141413]">
+                                  <KeyRound
+                                    className="size-3 text-[#E0441A]"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                  <span>{deal.gate_pass_code}</span>
+                                </div>
+                              ) : (
+                                <div className="mt-0.5 text-[10px] text-[#74716B]">
+                                  Gate Pass pending lock
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="py-3 align-top text-right font-mono tabular-nums">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[10.5px] font-semibold ${
+                                  deal.leakage_blocked_count > 0
+                                    ? "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#E0441A]"
+                                    : "border-[#CFCAC0] bg-[#EBE8E1] text-[#74716B]"
+                                }`}
+                              >
+                                <ShieldAlert className="size-3" strokeWidth={1.75} aria-hidden="true" />
+                                <span>{deal.leakage_blocked_count}</span>
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

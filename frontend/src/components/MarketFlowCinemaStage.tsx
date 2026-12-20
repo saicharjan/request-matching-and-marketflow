@@ -16,8 +16,8 @@ import {
   smoothstep,
 } from "@/lib/scroll-engine";
 
-// Custom GLSL Topographic Delhi NCR Relief + Shimmering Yamuna River + Concentric Dispatch Wave Shader
-// 100% original to MarketFlow's landlocked Delhi NCR marketplace domain (zero ocean ships!)
+// Custom GLSL Delhi NCR Architectural Topographic Relief + Flowing Yamuna River + Radial Dispatch Pulses
+// Supports smooth uOpacity cross-dissolve directly beneath the Act III -> Act IV aerial pull-out!
 const NCR_TERRAIN_VERT = `
 varying vec2 vUv;
 void main() {
@@ -29,6 +29,7 @@ void main() {
 const NCR_TERRAIN_FRAG = `
 precision highp float;
 uniform float uTime;
+uniform float uOpacity;
 varying vec2 vUv;
 
 float waveOctave(vec2 p, float t) {
@@ -54,51 +55,49 @@ void main() {
   vec2 centered = (uv - 0.5) * vec2(1.38, 1.0);
   float distCP = length(centered);
 
-  // Deep architectural blueprint slate-indigo terrain
-  float elev = terrainField(uv * vec2(7.5, 6.2), uTime * 0.2);
+  float elev = terrainField(uv * vec2(7.5, 6.2), uTime * 0.22);
   vec3 baseDark = vec3(0.045, 0.068, 0.115);
-  vec3 midSlate = vec3(0.085, 0.125, 0.205);
-  vec3 contourCol = vec3(0.24, 0.36, 0.54);
+  vec3 midSlate = vec3(0.088, 0.132, 0.215);
+  vec3 contourCol = vec3(0.26, 0.39, 0.58);
   vec3 orangeSignal = vec3(0.88, 0.27, 0.10);
-  vec3 yamunaTeal = vec3(0.09, 0.34, 0.48);
+  vec3 yamunaTeal = vec3(0.09, 0.36, 0.52);
 
   vec3 col = mix(baseDark, midSlate, smoothstep(0.22, 0.82, elev));
 
-  // Crisp topographic elevation contour rings
+  // Topographic elevation contour lines
   float contour = abs(fract(elev * 14.0) - 0.5);
-  float contourLine = smoothstep(0.055, 0.012, contour) * 0.32;
+  float contourLine = smoothstep(0.055, 0.012, contour) * 0.34;
   col = mix(col, contourCol, contourLine);
 
-  // Subtle architectural survey coordinate grid
+  // Architectural coordinate grid
   vec2 gridUv = abs(fract(uv * vec2(28.0, 22.0)) - 0.5);
-  float gridLine = max(smoothstep(0.028, 0.008, gridUv.x), smoothstep(0.028, 0.008, gridUv.y)) * 0.09;
-  col += vec3(0.16, 0.24, 0.38) * gridLine;
+  float gridLine = max(smoothstep(0.028, 0.008, gridUv.x), smoothstep(0.028, 0.008, gridUv.y)) * 0.095;
+  col += vec3(0.18, 0.26, 0.40) * gridLine;
 
-  // Flowing Yamuna River channel curving gently along East Delhi (x ~ 0.61 + bend)
-  float yamunaX = 0.60 + sin(uv.y * 4.2 + 0.6) * 0.048 + (uv.y - 0.5) * 0.06;
+  // Flowing Yamuna River curving gently east of Connaught Place
+  float yamunaX = 0.60 + sin(uv.y * 4.2 + 0.6) * 0.046 + (uv.y - 0.5) * 0.06;
   float riverDist = abs(uv.x - yamunaX);
   float riverMask = smoothstep(0.036, 0.012, riverDist);
   float riverFlow = sin(uv.y * 55.0 - uTime * 2.8) * 0.5 + 0.5;
-  col = mix(col, yamunaTeal + vec3(0.08, 0.18, 0.24) * riverFlow, riverMask * 0.82);
+  col = mix(col, yamunaTeal + vec3(0.09, 0.20, 0.26) * riverFlow, riverMask * 0.84);
 
-  // Animated concentric dispatch pulse rings radiating from Connaught Place core
-  float pulseWave = fract(distCP * 3.8 - uTime * 0.28);
+  // Concentric dispatch pulse waves radiating outward from Connaught Place
+  float pulseWave = fract(distCP * 3.8 - uTime * 0.30);
   float ring = smoothstep(0.04, 0.0, abs(pulseWave - 0.5)) * smoothstep(0.68, 0.06, distCP);
-  col = mix(col, orangeSignal, ring * 0.38);
+  col = mix(col, orangeSignal, ring * 0.42);
 
-  // Radial Outer & Inner Ring Road subtle luminous imprint
+  // Luminous Inner & Outer Ring Road ground projection
   float innerRing = smoothstep(0.014, 0.003, abs(distCP - 0.17));
   float outerRing = smoothstep(0.014, 0.003, abs(distCP - 0.34));
   col = mix(col, orangeSignal * 1.15, clamp((innerRing + outerRing) * 0.32, 0.0, 0.45));
 
-  // Edge vignette
   float vig = smoothstep(0.95, 0.22, length((uv - 0.5) * vec2(1.15, 0.95)));
   col *= mix(0.55, 1.06, vig);
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, uOpacity);
 }
 `;
 
-/** Sharp technical stencil plate for MarketFlow calibrated cargo & seller quote modules */
+/** Sharp stencil plate texture for calibrated Buyer & Seller modules */
 function createModuleStencilTexture(
   title: string,
   subtitle: string,
@@ -116,27 +115,23 @@ function createModuleStencilTexture(
   ctx.fillStyle = bgHex;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Machined alignment ribs
-  ctx.fillStyle = textHex === "#141413" ? "rgba(20, 20, 19, 0.055)" : "rgba(255, 255, 255, 0.06)";
+  // Brushed industrial corrugation lines
+  ctx.fillStyle = textHex === "#141413" ? "rgba(20, 20, 19, 0.055)" : "rgba(255, 255, 255, 0.065)";
   for (let x = 24; x < 488; x += 28) {
     ctx.fillRect(x, 18, 9, 220);
   }
 
-  // Accent index bar
   ctx.fillStyle = accentHex;
-  ctx.fillRect(36, 44, 56, 12);
+  ctx.fillRect(36, 44, 58, 12);
 
-  // Main title
   ctx.fillStyle = textHex;
   ctx.font = "700 44px 'Space Grotesk', system-ui, sans-serif";
-  ctx.fillText(title, 36, 122);
+  ctx.fillText(title, 36, 124);
 
-  // Sub-line
   ctx.fillStyle = textHex === "#141413" ? "#4A4945" : "#CFCAC0";
   ctx.font = "600 20px monospace";
   ctx.fillText(subtitle, 36, 168);
 
-  // Hairline frame
   ctx.strokeStyle = accentHex;
   ctx.lineWidth = 3;
   ctx.strokeRect(14, 14, 484, 228);
@@ -147,7 +142,7 @@ function createModuleStencilTexture(
   return tex;
 }
 
-/** Sculpted Calibrated MarketFlow Spec Module (replaces generic port shipping container!) */
+/** Sculpted Calibrated MarketFlow Cargo Module (with bright corrugated roof & orange lock corners for overhead Acts!) */
 function createCalibratedModule(
   title: string,
   subtitle: string,
@@ -155,24 +150,29 @@ function createCalibratedModule(
   bgCss: string,
   accentCss: string,
   textCss: string,
-  size: [number, number, number] = [2.6, 1.35, 1.45]
+  size: [number, number, number] = [2.55, 1.32, 1.4]
 ): THREE.Group {
   const [w, h, d] = size;
   const g = new THREE.Group();
 
   const bodyMat = new THREE.MeshStandardMaterial({
     color: bodyHex,
-    roughness: 0.42,
-    metalness: 0.22,
+    roughness: 0.4,
+    metalness: 0.24,
+  });
+  const roofRibMat = new THREE.MeshStandardMaterial({
+    color: bodyHex === 0xedeae2 ? 0xd9d4ca : 0x262930,
+    roughness: 0.46,
+    metalness: 0.28,
   });
   const frameMat = new THREE.MeshStandardMaterial({
-    color: 0x1a1b1e,
-    roughness: 0.5,
-    metalness: 0.55,
+    color: 0x18191c,
+    roughness: 0.48,
+    metalness: 0.58,
   });
   const orangeMat = new THREE.MeshStandardMaterial({
     color: 0xe0441a,
-    roughness: 0.36,
+    roughness: 0.34,
     metalness: 0.25,
   });
 
@@ -181,7 +181,15 @@ function createCalibratedModule(
   core.receiveShadow = true;
   g.add(core);
 
-  // Machined pallet runners underneath
+  // Subtle corrugated roof ribs visible when camera orbits to 90° overhead!
+  const ribGeom = new THREE.BoxGeometry(0.11, 0.04, d - 0.14);
+  for (let i = -3; i <= 3; i++) {
+    const rib = new THREE.Mesh(ribGeom, roofRibMat);
+    rib.position.set(i * (w * 0.12), h / 2 + 0.018, 0);
+    g.add(rib);
+  }
+
+  // Machined steel pallet runners underneath (bottom sits at local y = -h/2 - 0.14)
   const runnerGeom = new THREE.BoxGeometry(w + 0.08, 0.14, 0.22);
   for (const rz of [-d * 0.36, 0, d * 0.36]) {
     const runner = new THREE.Mesh(runnerGeom, frameMat);
@@ -191,19 +199,18 @@ function createCalibratedModule(
   }
 
   // 4 Safety-Orange precision corner lock bumpers
-  const cornerGeom = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+  const cornerGeom = new THREE.BoxGeometry(0.2, 0.16, 0.2);
   for (const cx of [-w / 2 + 0.04, w / 2 - 0.04]) {
     for (const cz of [-d / 2 + 0.04, d / 2 - 0.04]) {
       const c = new THREE.Mesh(cornerGeom, orangeMat);
-      c.position.set(cx, h / 2 - 0.04, cz);
+      c.position.set(cx, h / 2 - 0.02, cz);
       g.add(c);
     }
   }
 
-  // Crisp stenciled spec plates on front & back faces
   const tex = createModuleStencilTexture(title, subtitle, bgCss, accentCss, textCss);
   if (tex) {
-    const plateMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.46, metalness: 0.12 });
+    const plateMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.44, metalness: 0.14 });
     const plateGeom = new THREE.PlaneGeometry(w * 0.84, h * 0.74);
     for (const side of [1, -1]) {
       const plate = new THREE.Mesh(plateGeom, plateMat);
@@ -216,38 +223,37 @@ function createCalibratedModule(
   return g;
 }
 
-/** ACT I Original Hero Rig: Swiss Precision Optical Spec-Crystallizer & MOQ Qualification Gantry */
-function createSpecCrystallizerGantry() {
-  const root = new THREE.Group();
+/** ACT I Optical Spec-Crystallizer Gantry (arch + conveyor plinth elevate/retract smoothly — ZERO hard cuts!) */
+function createSpecCrystallizerProps() {
+  const plinthGroup = new THREE.Group();
+  const archGroup = new THREE.Group();
+  const tokensGroup = new THREE.Group();
 
-  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.42, metalness: 0.55 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xc8c3b8, roughness: 0.32, metalness: 0.65 });
-  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xe0441a, roughness: 0.35, metalness: 0.2 });
+  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.4, metalness: 0.58 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbc6bb, roughness: 0.3, metalness: 0.7 });
+  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xe0441a, roughness: 0.34, metalness: 0.22 });
   const laserMat = new THREE.MeshBasicMaterial({
     color: 0xe0441a,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
 
-  // Ground precision conveyor plinth (two parallel brushed steel tracks)
+  // Ground precision conveyor plinth
   const basePlate = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.22, 2.8), carbonMat);
   basePlate.position.set(0, 0.11, 0);
   basePlate.receiveShadow = true;
   basePlate.castShadow = true;
-  root.add(basePlate);
+  plinthGroup.add(basePlate);
 
   for (const rz of [-0.95, 0.95]) {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.08, 0.14), steelMat);
     rail.position.set(0, 0.26, rz);
-    root.add(rail);
+    plinthGroup.add(rail);
   }
 
-  // Articulated Overhead Optical Qualification Arch (center)
-  const archGroup = new THREE.Group();
-  root.add(archGroup);
-
+  // Overhead Optical Qualification Arch
   for (const pz of [-1.45, 1.45]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 3.3, 0.38), carbonMat);
     pillar.position.set(0, 1.75, pz);
@@ -264,7 +270,6 @@ function createSpecCrystallizerGantry() {
   headerBeam.castShadow = true;
   archGroup.add(headerBeam);
 
-  // Moving optical calibration carriage along top beam
   const scanHead = new THREE.Group();
   scanHead.position.set(0, 3.05, 0);
   archGroup.add(scanHead);
@@ -284,81 +289,55 @@ function createSpecCrystallizerGantry() {
   laserLine.position.set(0, -2.75, 0);
   scanHead.add(laserLine);
 
-  // Incoming chaotic raw RFQ tokens (left of scanner: steel coil, polymer drum, unverified crimson block)
+  // Incoming chaotic raw demand shapes
   const rawTokens: THREE.Mesh[] = [];
   const rawGeoms = [
     new THREE.OctahedronGeometry(0.42, 0),
-    new THREE.CylinderGeometry(0.36, 0.36, 0.72, 14),
+    new THREE.CylinderGeometry(0.36, 0.36, 0.72, 16),
     new THREE.BoxGeometry(0.7, 0.7, 0.7),
   ];
   const rawColors = [0x26282e, 0x166534, 0xd62828];
   for (let i = 0; i < 3; i++) {
     const m = new THREE.Mesh(
       rawGeoms[i],
-      new THREE.MeshStandardMaterial({ color: rawColors[i], roughness: 0.48, metalness: 0.32 })
+      new THREE.MeshStandardMaterial({ color: rawColors[i], roughness: 0.45, metalness: 0.34 })
     );
     m.position.set(-3.6 + i * 0.95, 1.15 + (i % 2) * 0.35, (i - 1) * 0.48);
     m.castShadow = true;
-    root.add(m);
+    tokensGroup.add(m);
     rawTokens.push(m);
   }
 
-  // Deflected ineligible below-MOQ block (crimson)
+  // Deflected ineligible below-MOQ crimson reject block
   const rejectBlock = new THREE.Mesh(
     new THREE.BoxGeometry(0.74, 0.56, 0.74),
-    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45, metalness: 0.2 })
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.44, metalness: 0.22 })
   );
-  rejectBlock.position.set(1.4, 0.72, 1.35);
+  rejectBlock.position.set(1.2, 0.72, 1.35);
   rejectBlock.castShadow = true;
-  root.add(rejectBlock);
+  tokensGroup.add(rejectBlock);
 
-  // Verified Spec-Locked Ivory Buyer Demand Module resting cleanly atop steel tracks (runners bottom at -0.80 -> y=1.10 sits atop y=0.30 rail)
-  const verifiedModule = createCalibratedModule(
-    "PP · 500 KG",
-    "FOOD-GRADE · OKHLA · MOQ ✓",
-    0xedeae2,
-    "#EDEAE2",
-    "#E0441A",
-    "#141413",
-    [2.7, 1.32, 1.42]
-  );
-  verifiedModule.position.set(3.2, 1.1, 0);
-  root.add(verifiedModule);
-
-  return { root, scanHead, rawTokens, rejectBlock, verifiedModule };
+  return { plinthGroup, archGroup, tokensGroup, scanHead, rawTokens, rejectBlock };
 }
 
-/** ACT II Original Hero Rig: Dual-Track Two-Sided Bidding + Interlocking Anti-Leakage Escrow Vault */
-function createEscrowVaultRig() {
-  const root = new THREE.Group();
+/** ACT II Seller Quote Pods + Sculpted Interlocking Escrow Vault Arch */
+function createEscrowVaultProps() {
+  const sellerGroup = new THREE.Group();
+  const vaultArch = new THREE.Group();
 
-  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x151619, roughness: 0.36, metalness: 0.62 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0cbc0, roughness: 0.28, metalness: 0.75 });
+  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x151619, roughness: 0.34, metalness: 0.65 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0cbc0, roughness: 0.26, metalness: 0.78 });
   const orangeMat = new THREE.MeshStandardMaterial({ color: 0xe0441a, roughness: 0.32, metalness: 0.25 });
   const shieldGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0xe2e8f0,
     roughness: 0.14,
     metalness: 0.08,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.22,
     clearcoat: 0.9,
     depthWrite: false,
   });
 
-  // Left: Verified Masked Buyer Demand Module
-  const buyerPod = createCalibratedModule(
-    "BUYER-7F2A",
-    "MASKED RFQ · 500 KG NOIDA",
-    0xedeae2,
-    "#EDEAE2",
-    "#E0441A",
-    "#141413",
-    [2.55, 1.32, 1.4]
-  );
-  buyerPod.position.set(-4.2, 0.8, 0);
-  root.add(buyerPod);
-
-  // Right: 3 Competing Delhi NCR Verified Seller Quote Modules
   const sellerConfigs: [string, string, number, string, string, string][] = [
     ["NCR-S01", "₹116/KG · 1D · LOCKED", 0x181a1f, "#181A1F", "#E0441A", "#F4F3EE"],
     ["NCR-S04", "₹121/KG · 2D · NOIDA", 0x33353b, "#33353B", "#94A3B8", "#F4F3EE"],
@@ -367,16 +346,12 @@ function createEscrowVaultRig() {
   const sellerPods: THREE.Group[] = [];
   sellerConfigs.forEach(([title, sub, hex, bg, acc, txt], i) => {
     const pod = createCalibratedModule(title, sub, hex, bg, acc, txt, [2.55, 1.32, 1.4]);
-    pod.position.set(4.2 + i * 3.1, 0.8, -i * 0.45);
-    root.add(pod);
+    pod.position.set(14 + i * 3.1, 0.8, -i * 0.45);
+    sellerGroup.add(pod);
     sellerPods.push(pod);
   });
 
-  // Center: Articulated Interlocking Carbon + Safety-Orange Escrow Vault Arch
-  const vaultArch = new THREE.Group();
-  vaultArch.position.set(0, 3.8, 0);
-  root.add(vaultArch);
-
+  vaultArch.position.set(0, 7.5, 0);
   const topCrown = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.34, 1.95), carbonMat);
   topCrown.position.y = 1.88;
   topCrown.castShadow = true;
@@ -397,44 +372,62 @@ function createEscrowVaultRig() {
     vaultArch.add(clamp);
   }
 
-  // Translucent Frosted Anti-Leakage Escrow Shield Glass (encloses Buyer + Winning Seller!)
   const glassFront = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.56, 1.72), shieldGlassMat);
   glassFront.position.set(0, 0.88, 0);
   vaultArch.add(glassFront);
 
-  return { root, buyerPod, sellerPods, vaultArch };
+  return { sellerGroup, sellerPods, vaultArch };
 }
 
-/** ACT III Original Hero Rig: 3 Overhead Delhi NCR Electric Freight Vans on Kuhn-Munkres Lanes */
+/** ACT III Continuous 3-Lane Overhead Delhi NCR Electric Fleet Corridor (cross-fades smoothly into Act IV!) */
 function createOverheadFleetCorridor() {
   const root = new THREE.Group();
 
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.9, metalness: 0.06 });
-  const roadPlane = new THREE.Mesh(new THREE.PlaneGeometry(42, 42), roadMat);
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: 0x0b0c0e,
+    roughness: 0.9,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const roadPlane = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), roadMat);
   roadPlane.rotation.x = -Math.PI / 2;
+  roadPlane.position.y = 0.0;
+  roadPlane.renderOrder = 2;
   roadPlane.receiveShadow = true;
   root.add(roadPlane);
 
-  // 3-Lane vertical corridor dividers + crisp orange corridor boundaries fitted to center slit
-  const dashMat = new THREE.MeshBasicMaterial({ color: 0xe6e2d8, transparent: true, opacity: 0.48 });
+  const dashMat = new THREE.MeshBasicMaterial({
+    color: 0xe6e2d8,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
   const dashGeom = new THREE.PlaneGeometry(0.06, 1.05);
   for (const lx of [-0.56, 0.56]) {
     for (let z = -12; z <= 12; z += 2.2) {
       const dash = new THREE.Mesh(dashGeom, dashMat);
       dash.rotation.x = -Math.PI / 2;
-      dash.position.set(lx, 0.015, z);
+      dash.position.set(lx, 0.03, z);
+      dash.renderOrder = 3;
       root.add(dash);
     }
   }
-  const edgeMat = new THREE.MeshBasicMaterial({ color: 0xe0441a, transparent: true, opacity: 0.55 });
+  const edgeMat = new THREE.MeshBasicMaterial({
+    color: 0xe0441a,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
   for (const ex of [-1.72, 1.72]) {
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 28), edgeMat);
     edge.rotation.x = -Math.PI / 2;
-    edge.position.set(ex, 0.015, 0);
+    edge.position.set(ex, 0.03, 0);
+    edge.renderOrder = 3;
     root.add(edge);
   }
 
-  // 3 Sculpted Top-Down Delhi NCR Electric Freight Vans carrying locked Ivory+Orange Escrow Modules
   const cabMat = new THREE.MeshStandardMaterial({ color: 0x1e2026, roughness: 0.3, metalness: 0.65 });
   const cargoMat = new THREE.MeshStandardMaterial({ color: 0xedeae2, roughness: 0.36, metalness: 0.16 });
   const orangeMat = new THREE.MeshStandardMaterial({ color: 0xe0441a, roughness: 0.35, metalness: 0.25 });
@@ -449,32 +442,38 @@ function createOverheadFleetCorridor() {
 
   const vans: THREE.Group[] = [];
   const laneXs = [-1.12, 0.0, 1.12];
-  laneXs.forEach((lx) => {
+  laneXs.forEach((lx, idx) => {
     const van = new THREE.Group();
 
-    // Cargo body with bright white ribbed roof + 4 orange escrow lock corners
-    const cargo = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.78, 2.35), cargoMat);
-    cargo.position.set(0, 0.56, -0.35);
-    cargo.castShadow = true;
-    van.add(cargo);
+    // Side vans carry full cargo boxes; center van carries the continuous heroModule docked seamlessly on its bed!
+    if (idx !== 1) {
+      const cargo = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.78, 2.35), cargoMat);
+      cargo.position.set(0, 0.56, -0.35);
+      cargo.castShadow = true;
+      van.add(cargo);
 
-    const ribGeom = new THREE.BoxGeometry(0.72, 0.035, 0.1);
-    for (let r = -3; r <= 3; r++) {
-      const rib = new THREE.Mesh(ribGeom, ribMat);
-      rib.position.set(0, 0.96, -0.35 + r * 0.3);
-      van.add(rib);
-    }
-
-    const cornerGeom = new THREE.BoxGeometry(0.14, 0.06, 0.14);
-    for (const cx of [-0.34, 0.34]) {
-      for (const cz of [-1.44, 0.74]) {
-        const c = new THREE.Mesh(cornerGeom, orangeMat);
-        c.position.set(cx, 0.96, cz);
-        van.add(c);
+      const ribGeom = new THREE.BoxGeometry(0.72, 0.035, 0.1);
+      for (let r = -3; r <= 3; r++) {
+        const rib = new THREE.Mesh(ribGeom, ribMat);
+        rib.position.set(0, 0.96, -0.35 + r * 0.3);
+        van.add(rib);
       }
+
+      const cornerGeom = new THREE.BoxGeometry(0.14, 0.06, 0.14);
+      for (const cx of [-0.34, 0.34]) {
+        for (const cz of [-1.44, 0.74]) {
+          const c = new THREE.Mesh(cornerGeom, orangeMat);
+          c.position.set(cx, 0.96, cz);
+          van.add(c);
+        }
+      }
+    } else {
+      // Flatbed chassis under our continuous Hero Escrow Module!
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.18, 2.42), cabMat);
+      bed.position.set(0, 0.2, -0.35);
+      van.add(bed);
     }
 
-    // Forward electric tractor cab (+Z downward direction)
     const cab = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.72, 0.76), cabMat);
     cab.position.set(0, 0.52, 1.24);
     van.add(cab);
@@ -483,7 +482,6 @@ function createOverheadFleetCorridor() {
     windshield.position.set(0, 0.86, 1.46);
     van.add(windshield);
 
-    // Twin warm-white LED headlight cones cutting ahead down the asphalt
     for (const hx of [-0.24, 0.24]) {
       const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 2.1), beamMat);
       beam.rotation.x = -Math.PI / 2;
@@ -491,30 +489,34 @@ function createOverheadFleetCorridor() {
       van.add(beam);
     }
 
-    van.position.set(lx, 0, 0);
+    van.position.set(lx, 0, -14);
     root.add(van);
     vans.push(van);
   });
 
-  return { root, vans };
+  return { root, vans, roadMat, dashMat, edgeMat };
 }
 
-/** ACT IV Original Hero Rig: 3D Delhi NCR Radial Ring Road + 6 Illuminated Industrial Hub Towers */
+/** ACT IV Rising 3D Delhi NCR Topographic Radial Network (rises smoothly from y-scale 0 -> 1 as Act III dissolves!) */
 function createNcrTopographicNetwork() {
   const root = new THREE.Group();
+  const structuresGroup = new THREE.Group();
+  root.add(structuresGroup);
 
-  const uniforms = { uTime: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uOpacity: { value: 0 } };
   const terrainMat = new THREE.ShaderMaterial({
     vertexShader: NCR_TERRAIN_VERT,
     fragmentShader: NCR_TERRAIN_FRAG,
     uniforms,
+    transparent: true,
+    depthWrite: false,
   });
-  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(44, 34), terrainMat);
+  const terrain = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), terrainMat);
   terrain.rotation.x = -Math.PI / 2;
-  terrain.position.y = -0.05;
+  terrain.position.y = -0.06;
+  terrain.renderOrder = 1;
   root.add(terrain);
 
-  // Elevated Inner & Outer Ring Road Copper-Orange Architectural Arches centered on Connaught Place (0, 0) matching shader!
   const ringMat = new THREE.MeshStandardMaterial({
     color: 0xe0441a,
     emissive: 0x6b1e08,
@@ -524,14 +526,13 @@ function createNcrTopographicNetwork() {
   const innerRing = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.06, 10, 64), ringMat);
   innerRing.rotation.x = Math.PI / 2;
   innerRing.position.set(0, 0.08, 0.0);
-  root.add(innerRing);
+  structuresGroup.add(innerRing);
 
   const outerRing = new THREE.Mesh(new THREE.TorusGeometry(5.15, 0.055, 10, 72), ringMat);
   outerRing.rotation.x = Math.PI / 2;
   outerRing.position.set(0, 0.06, 0.0);
-  root.add(outerRing);
+  structuresGroup.add(outerRing);
 
-  // 6 Real Delhi NCR Industrial Hub Towers positioned relative to Connaught Place center (0, 0)
   const hubs: { x: number; z: number; h: number; isCore?: boolean }[] = [
     { x: -3.9, z: -3.2, h: 1.5 }, // Z1 Rohini / Bawana
     { x: 0.0, z: 0.0, h: 2.35, isCore: true }, // Z2 Connaught Place Surge Core
@@ -548,7 +549,7 @@ function createNcrTopographicNetwork() {
     roughness: 0.3,
     metalness: 0.25,
   });
-  const spokeMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.52 });
+  const spokeMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.54 });
 
   const pulses: { mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; speed: number; offset: number }[] = [];
   const pulseMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
@@ -560,38 +561,37 @@ function createNcrTopographicNetwork() {
       hub.isCore ? coreMat : towerMat
     );
     pad.position.set(hub.x, 0.07, hub.z);
-    root.add(pad);
+    structuresGroup.add(pad);
 
     const tower = new THREE.Mesh(
       new THREE.BoxGeometry(hub.isCore ? 0.62 : 0.48, hub.h, hub.isCore ? 0.62 : 0.48),
       hub.isCore ? coreMat : towerMat
     );
     tower.position.set(hub.x, hub.h / 2 + 0.12, hub.z);
-    root.add(tower);
+    structuresGroup.add(tower);
 
-    // Connect outer hubs to Connaught Place radial core with elevated freight splines + animated pulses tracking exact curve
     if (!hub.isCore) {
       const a = new THREE.Vector3(hub.x, 0.35, hub.z);
       const b = new THREE.Vector3(0.0, 0.55, 0.0);
       const mid = new THREE.Vector3(hub.x * 0.5, 1.35, hub.z * 0.5);
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.032, 6, false), spokeMat);
-      root.add(tube);
+      structuresGroup.add(tube);
 
       const dot = new THREE.Mesh(pulseGeom, pulseMat);
-      root.add(dot);
+      structuresGroup.add(dot);
       pulses.push({ mesh: dot, curve, speed: 0.32 + idx * 0.04, offset: idx * 0.18 });
     }
   });
 
-  return { root, uniforms, pulses };
+  return { root, structuresGroup, uniforms, pulses };
 }
 
 const ACTS = [
   { id: 0, label: "01 Qualify", targetP: 0.04, desc: "Optical spec-crystallizer & MOQ eligibility gate" },
   { id: 1, label: "02 Escrow", targetP: 0.38, desc: "Two-sided masked bidding & anti-leakage vault" },
   { id: 2, label: "03 Dispatch", targetP: 0.65, desc: "90° overhead Kuhn-Munkres non-crossing corridor" },
-  { id: 3, label: "04 NCR Grid", targetP: 0.93, desc: "Delhi NCR radial topography & 4 module portals" },
+  { id: 3, label: "04 NCR Grid", targetP: 0.94, desc: "Delhi NCR radial topography & 4 module portals" },
 ];
 
 export function MarketFlowCinemaStage() {
@@ -608,7 +608,9 @@ export function MarketFlowCinemaStage() {
   const act4Ref = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
-  const progressRef = useRef(0);
+  const targetProgressRef = useRef(0);
+  const smoothProgressRef = useRef(0);
+  const pointerOffsetRef = useRef({ x: 0, y: 0 });
   const wakeRenderRef = useRef<(() => void) | null>(null);
   const [activeAct, setActiveAct] = useState(0);
   const [webglFallback, setWebglFallback] = useState(false);
@@ -621,76 +623,31 @@ export function MarketFlowCinemaStage() {
     scrollToTarget(top + maxScroll * targetP);
   }
 
-  // 1. Scrolltide single-rAF DOM choreography across all 4 original MarketFlow Acts
+  // 1. Scrolltide target-progress listener (feeds damped smoothP in the unified render loop)
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    let lastAct = -1;
 
-    return drive(stage, (p) => {
-      progressRef.current = p;
+    const onPointerMove = (e: PointerEvent) => {
+      const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      pointerOffsetRef.current.x = nx;
+      pointerOffsetRef.current.y = ny;
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+
+    const stopDrive = drive(stage, (p) => {
+      targetProgressRef.current = p;
       wakeRenderRef.current?.();
-
-      const curAct = p < 0.25 ? 0 : p < 0.51 ? 1 : p < 0.77 ? 2 : 3;
-      if (curAct !== lastAct) {
-        lastAct = curAct;
-        setActiveAct(curAct);
-      }
-
-      const act1Out = smoothstep(range(p, 0.12, 0.24));
-      if (act1Ref.current) {
-        act1Ref.current.style.opacity = String(1 - act1Out);
-        act1Ref.current.style.transform = `translate3d(0, ${-act1Out * 44}px, 0)`;
-        act1Ref.current.style.pointerEvents = act1Out > 0.6 ? "none" : "auto";
-      }
-
-      const splitIn = smoothstep(range(p, 0.22, 0.30));
-      const splitOut = smoothstep(range(p, 0.49, 0.56));
-      if (splitBlackRef.current) {
-        const vis = splitIn * (1 - splitOut);
-        splitBlackRef.current.style.opacity = String(vis);
-        splitBlackRef.current.style.transform = `translate3d(0, ${(1 - splitIn) * 32}%, 0)`;
-        splitBlackRef.current.style.pointerEvents = vis > 0.5 ? "auto" : "none";
-      }
-      if (act2TrackRef.current) {
-        const slideK = range(p, 0.29, 0.50);
-        act2TrackRef.current.style.transform = `translate3d(0, ${(1 - smoothstep(range(p, 0.24, 0.32))) * 16 - slideK * 4}px, 0)`;
-      }
-
-      const cIn = smoothstep(range(p, 0.51, 0.58));
-      const cLift = smoothstep(range(p, 0.75, 0.83));
-      const cVis = cIn * (1 - cLift);
-      if (curtainLeftRef.current) {
-        curtainLeftRef.current.style.opacity = String(cIn > 0.01 ? 1 : 0);
-        curtainLeftRef.current.style.transform = `translate3d(${lerp(-102, 0, cIn)}%, ${-cLift * 105}%, 0)`;
-      }
-      if (curtainRightRef.current) {
-        curtainRightRef.current.style.opacity = String(cIn > 0.01 ? 1 : 0);
-        curtainRightRef.current.style.transform = `translate3d(${lerp(102, 0, cIn)}%, ${-cLift * 105}%, 0)`;
-      }
-      if (act3LeftCopyRef.current) {
-        act3LeftCopyRef.current.style.opacity = String(cVis);
-        act3LeftCopyRef.current.style.transform = `translate3d(0, ${(1 - cIn) * 28 - cLift * 40}px, 0)`;
-      }
-      if (act3RightCopyRef.current) {
-        act3RightCopyRef.current.style.opacity = String(cVis);
-        act3RightCopyRef.current.style.transform = `translate3d(0, ${(1 - cIn) * 28 - cLift * 40}px, 0)`;
-      }
-
-      const act4In = easeOutCubic(range(p, 0.82, 0.93));
-      if (act4Ref.current) {
-        act4Ref.current.style.opacity = String(act4In);
-        act4Ref.current.style.transform = `translate3d(0, ${(1 - act4In) * 32}px, 0)`;
-        act4Ref.current.style.pointerEvents = act4In > 0.45 ? "auto" : "none";
-      }
-
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${clamp(p)})`;
-      }
     });
+
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      stopDrive();
+    };
   }, []);
 
-  // 2. Original 4-Act Three.js 3D WebGL Scene tailored 100% to MarketFlow Delhi NCR
+  // 2. Unified Continuous 4-Act 3D + DOM Smooth-Damped Choreography Engine (ZERO hard scene pops!)
   useEffect(() => {
     const container = canvasMountRef.current;
     if (!container) return;
@@ -716,7 +673,7 @@ export function MarketFlowCinemaStage() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.07;
 
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
@@ -727,11 +684,11 @@ export function MarketFlowCinemaStage() {
     const ncrSlateColor = new THREE.Color(0x0c1524);
     scene.background = paperColor.clone();
 
-    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 140);
+    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 160);
 
-    // Crisp studio lighting rig
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xd4cfc5, 1.12));
-    const sun = new THREE.DirectionalLight(0xfff9f0, 1.85);
+    // Rich 3-point studio lighting rig
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd4cfc5, 1.15));
+    const sun = new THREE.DirectionalLight(0xfff9f0, 1.9);
     sun.position.set(8, 16, 11);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 2048;
@@ -742,33 +699,43 @@ export function MarketFlowCinemaStage() {
     sun.shadow.camera.bottom = -12;
     scene.add(sun);
 
-    const fill = new THREE.DirectionalLight(0xcbe2ff, 0.55);
-    fill.position.set(-9, 8, -8);
-    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xbcd9ff, 0.65);
+    rim.position.set(-10, 9, -9);
+    scene.add(rim);
 
-    const shadowCatcher = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 36),
-      new THREE.ShadowMaterial({ opacity: 0.15 })
-    );
+    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.15, depthWrite: false });
+    const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(36, 36), shadowMat);
     shadowCatcher.rotation.x = -Math.PI / 2;
-    shadowCatcher.position.y = 0.004;
+    shadowCatcher.position.y = 0.008;
+    shadowCatcher.renderOrder = 4;
     shadowCatcher.receiveShadow = true;
     scene.add(shadowCatcher);
 
-    // Build all 4 original MarketFlow 3D rigs
-    const act1Rig = createSpecCrystallizerGantry();
-    scene.add(act1Rig.root);
+    // THE CONTINUOUS HERO ARTIFACT: persists physically across Act I -> Act II -> Act III!
+    const heroPod = createCalibratedModule(
+      "PP · 500 KG",
+      "MASKED RFQ · OKHLA · MOQ ✓",
+      0xedeae2,
+      "#EDEAE2",
+      "#E0441A",
+      "#141413",
+      [2.55, 1.32, 1.4]
+    );
+    scene.add(heroPod);
 
-    const act2Rig = createEscrowVaultRig();
-    act2Rig.root.visible = false;
-    scene.add(act2Rig.root);
+    const act1Props = createSpecCrystallizerProps();
+    scene.add(act1Props.plinthGroup);
+    scene.add(act1Props.archGroup);
+    scene.add(act1Props.tokensGroup);
+
+    const act2Props = createEscrowVaultProps();
+    scene.add(act2Props.sellerGroup);
+    scene.add(act2Props.vaultArch);
 
     const act3Rig = createOverheadFleetCorridor();
-    act3Rig.root.visible = false;
     scene.add(act3Rig.root);
 
     const act4Rig = createNcrTopographicNetwork();
-    act4Rig.root.visible = false;
     scene.add(act4Rig.root);
 
     const onResize = () => {
@@ -783,158 +750,290 @@ export function MarketFlowCinemaStage() {
 
     let raf = 0;
     let visible = true;
+    let lastAct = -1;
     const startMs = performance.now();
+    let prevMs = startMs;
     const bgTmp = new THREE.Color();
+    const lookTarget = new THREE.Vector3();
 
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible && !raf) {
+        prevMs = performance.now();
         raf = requestAnimationFrame(tick);
       }
     });
     if (stageRef.current) io.observe(stageRef.current);
 
+    const applyDomChoreography = (p: number) => {
+      const curAct = p < 0.24 ? 0 : p < 0.51 ? 1 : p < 0.77 ? 2 : 3;
+      if (curAct !== lastAct) {
+        lastAct = curAct;
+        setActiveAct(curAct);
+      }
+
+      const act1Out = smoothstep(range(p, 0.12, 0.24));
+      if (act1Ref.current) {
+        act1Ref.current.style.opacity = String(1 - act1Out);
+        act1Ref.current.style.transform = `translate3d(0, ${-act1Out * 40}px, 0)`;
+        act1Ref.current.style.pointerEvents = act1Out > 0.6 ? "none" : "auto";
+      }
+
+      const splitIn = smoothstep(range(p, 0.21, 0.30));
+      const splitOut = smoothstep(range(p, 0.47, 0.55));
+      if (splitBlackRef.current) {
+        const vis = splitIn * (1 - splitOut);
+        splitBlackRef.current.style.opacity = String(vis);
+        splitBlackRef.current.style.transform = `translate3d(0, ${(1 - splitIn) * 34 + splitOut * 28}%, 0)`;
+        splitBlackRef.current.style.pointerEvents = vis > 0.5 ? "auto" : "none";
+      }
+      if (act2TrackRef.current) {
+        const slideK = range(p, 0.28, 0.49);
+        act2TrackRef.current.style.transform = `translate3d(0, ${(1 - smoothstep(range(p, 0.24, 0.32))) * 14 - slideK * 4}px, 0)`;
+      }
+
+      const cIn = smoothstep(range(p, 0.50, 0.58));
+      const cLift = smoothstep(range(p, 0.74, 0.83));
+      const cVis = cIn * (1 - cLift);
+      if (curtainLeftRef.current) {
+        curtainLeftRef.current.style.opacity = String(cIn > 0.01 ? 1 : 0);
+        curtainLeftRef.current.style.transform = `translate3d(${lerp(-102, 0, cIn)}%, ${-cLift * 106}%, 0)`;
+      }
+      if (curtainRightRef.current) {
+        curtainRightRef.current.style.opacity = String(cIn > 0.01 ? 1 : 0);
+        curtainRightRef.current.style.transform = `translate3d(${lerp(102, 0, cIn)}%, ${-cLift * 106}%, 0)`;
+      }
+      if (act3LeftCopyRef.current) {
+        act3LeftCopyRef.current.style.opacity = String(cVis);
+        act3LeftCopyRef.current.style.transform = `translate3d(0, ${(1 - cIn) * 24 - cLift * 36}px, 0)`;
+      }
+      if (act3RightCopyRef.current) {
+        act3RightCopyRef.current.style.opacity = String(cVis);
+        act3RightCopyRef.current.style.transform = `translate3d(0, ${(1 - cIn) * 24 - cLift * 36}px, 0)`;
+      }
+
+      const act4In = easeOutCubic(range(p, 0.81, 0.93));
+      if (act4Ref.current) {
+        act4Ref.current.style.opacity = String(act4In);
+        act4Ref.current.style.transform = `translate3d(0, ${(1 - act4In) * 28}px, 0)`;
+        act4Ref.current.style.pointerEvents = act4In > 0.45 ? "auto" : "none";
+      }
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${clamp(p)})`;
+      }
+    };
+
     const tick = () => {
       raf = 0;
       if (!visible) return;
-      raf = requestAnimationFrame(tick);
 
-      const t = reduced ? 0 : (performance.now() - startMs) * 0.001;
-      const p = progressRef.current;
+      const nowMs = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) * 0.001));
+      prevMs = nowMs;
+      const t = reduced ? 0 : (nowMs - startMs) * 0.001;
+
+      // Frame-rate-independent exponential damping with exact edge snap (0 / 1)
+      const targetP = targetProgressRef.current;
+      const delta = targetP - smoothProgressRef.current;
+      if (reduced || Math.abs(delta) < 0.0005) {
+        smoothProgressRef.current = targetP;
+      } else {
+        const k = 1 - Math.exp(-10 * dt);
+        smoothProgressRef.current += delta * k;
+      }
+      const p = clamp(smoothProgressRef.current);
+      applyDomChoreography(p);
+
+      // Under prefers-reduced-motion, render on-demand only when progress updates (zero idle spin!)
+      if (!reduced || Math.abs(targetP - smoothProgressRef.current) >= 0.0005) {
+        raf = requestAnimationFrame(tick);
+      }
+
       act4Rig.uniforms.uTime.value = t;
-
       const isPortrait = camera.aspect < 1;
       const portraitScale = isPortrait
         ? Math.min(1.94, 1.12 / Math.max(camera.aspect, 0.48))
         : 1.0;
 
-      // ---- ACT I (0.00 -> 0.25): Optical Spec-Crystallizer & MOQ Qualification Gate ----
-      if (p < 0.25) {
-        const k = range(p, 0.0, 0.25);
-        const exitK = smoothstep(range(p, 0.18, 0.25));
-        scene.background = paperColor;
+      // Continuous phase blend weights (smoothly overlapping — ZERO instant popping!)
+      const m12 = smoothstep(range(p, 0.17, 0.28)); // Act I -> Act II continuous morph
+      const m23 = smoothstep(range(p, 0.46, 0.58)); // Act II -> Act III spherical pivot & van docking
+      const m34 = smoothstep(range(p, 0.72, 0.84)); // Act III -> Act IV aerial pull-out & terrain emergence
 
-        act1Rig.root.visible = true;
-        act2Rig.root.visible = false;
-        act3Rig.root.visible = false;
-        act4Rig.root.visible = false;
-        shadowCatcher.visible = true;
+      // 1. Continuous Background Color Cross-Blend (Warm Paper -> Pure Carbon -> Deep NCR Slate)
+      bgTmp.copy(paperColor).lerp(carbonColor, smoothstep(range(p, 0.44, 0.54)));
+      bgTmp.lerp(ncrSlateColor, smoothstep(range(p, 0.72, 0.82)));
+      scene.background = bgTmp;
 
-        // Sweep optical scanner smoothly & glide chaotic tokens through laser gate
-        act1Rig.scanHead.position.x = Math.sin(t * 1.9) * 0.14;
-        act1Rig.rawTokens.forEach((tok, idx) => {
-          tok.rotation.x = t * (0.9 + idx * 0.25) + k * 4.0;
-          tok.rotation.y = t * (1.1 + idx * 0.2) + k * 3.0;
-          tok.position.x = lerp(-3.8 + idx * 0.95, -0.4 + idx * 0.35, smoothstep(range(p, 0.0, 0.17)));
-          tok.scale.setScalar(lerp(1.0, 0.01, smoothstep(range(p, 0.14, 0.21))));
+      // Soft paper shadow catcher smoothly fades as asphalt enters
+      shadowMat.opacity = 0.15 * (1 - m23);
+      shadowCatcher.visible = m23 < 0.98;
+
+      // 2. ACT I PROPS: Optical Gantry smoothly lifts up off top of frame & plinth retracts cleanly during m12!
+      const act1Alive = m12 < 0.99;
+      act1Props.plinthGroup.visible = act1Alive;
+      act1Props.archGroup.visible = act1Alive;
+      act1Props.tokensGroup.visible = act1Alive;
+      if (act1Alive) {
+        act1Props.scanHead.position.x = Math.sin(t * 1.9) * 0.14;
+        act1Props.archGroup.position.set(0, lerp(0, 8.8, m12), 0);
+        act1Props.plinthGroup.position.set(0, lerp(0, -2.6, m12), 0);
+
+        const rawSlide = smoothstep(range(p, 0.0, 0.16));
+        act1Props.rawTokens.forEach((tok, idx) => {
+          tok.rotation.x = t * (0.9 + idx * 0.25) + p * 8;
+          tok.rotation.y = t * (1.1 + idx * 0.2) + p * 6;
+          tok.position.x = lerp(-3.8 + idx * 0.95, -0.3 + idx * 0.25, rawSlide);
+          const shrink = 1 - smoothstep(range(p, 0.13, 0.21));
+          tok.scale.setScalar(Math.max(0.001, shrink));
         });
 
-        // Ineligible below-MOQ crimson block deflects off-track
-        const rejectK = smoothstep(range(p, 0.05, 0.22));
-        act1Rig.rejectBlock.position.set(lerp(0.6, 2.2, rejectK), lerp(0.85, 0.42, rejectK), lerp(0.5, 3.2, rejectK));
-        act1Rig.rejectBlock.rotation.set(rejectK * 1.4, rejectK * 2.1, 0);
-
-        // Verified ivory+orange spec-locked module glides atop rails cleanly (y = 1.10)
-        const emergeK = smoothstep(range(p, 0.02, 0.22));
-        act1Rig.verifiedModule.position.set(lerp(2.75, 0.0, exitK), lerp(1.1, 1.06, emergeK), 0);
-        act1Rig.verifiedModule.rotation.y = lerp(-0.18, 0.0, emergeK);
-
-        const camY = lerp(isPortrait ? 3.55 : 2.55, 1.35, exitK);
-        const camZ = lerp(13.6, 11.4, exitK) * portraitScale;
-        camera.position.set(lerp(0.25, 0.0, exitK), camY, camZ);
-        camera.lookAt(lerp(0.25, 0.0, exitK), lerp(isPortrait ? 3.55 : 2.35, 0.18, exitK), 0);
+        const rejectK = smoothstep(range(p, 0.04, 0.21));
+        act1Props.rejectBlock.position.set(
+          lerp(0.6, 2.5, rejectK),
+          lerp(0.85, 0.35 - m12 * 2.4, rejectK),
+          lerp(0.5, 3.6, rejectK)
+        );
+        act1Props.rejectBlock.rotation.set(rejectK * 1.4, rejectK * 2.1, 0);
       }
 
-      // ---- ACT II (0.25 -> 0.51): 50/50 Horizon Split — Two-Sided Bidding & Interlocking Escrow Arch ----
-      else if (p < 0.51) {
-        const bgBlend = smoothstep(range(p, 0.47, 0.51));
-        bgTmp.copy(paperColor).lerp(carbonColor, bgBlend);
-        scene.background = bgTmp;
+      // 3. ACT II PROPS: Competing Seller Quote Pods glide in from right & Interlocking Escrow Arch descends/retracts!
+      const act2Alive = p > 0.15 && m23 < 0.99;
+      act2Props.sellerGroup.visible = act2Alive;
+      act2Props.vaultArch.visible = act2Alive;
+      if (act2Alive) {
+        const bidIn = smoothstep(range(p, 0.20, 0.35));
+        const vaultDown = smoothstep(range(p, 0.32, 0.43));
+        const vaultUp = smoothstep(range(p, 0.45, 0.54));
 
-        act1Rig.root.visible = false;
-        act2Rig.root.visible = true;
-        act3Rig.root.visible = false;
-        act4Rig.root.visible = false;
-        shadowCatcher.visible = bgBlend < 0.7;
+        // Winning Seller Pod (NCR-S01) glides to +1.42, then merges smoothly behind heroPod during m23
+        const winX = lerp(lerp(12.5, 1.42, bidIn), 0.0, m23);
+        const winScale = lerp(1.0, 0.01, smoothstep(range(p, 0.49, 0.56)));
+        act2Props.sellerPods[0].position.set(winX, lerp(0.82, 0.56, m23), lerp(0, -0.35, m23));
+        act2Props.sellerPods[0].scale.setScalar(Math.max(0.001, winScale));
 
-        const bidSlide = smoothstep(range(p, 0.25, 0.36));
-        const lockDrop = smoothstep(range(p, 0.34, 0.45));
+        // Non-winning quotes glide smoothly off-right as Escrow locks
+        act2Props.sellerPods[1].position.set(lerp(15.5, 5.2, bidIn) + m23 * 12, 0.82, -0.75);
+        act2Props.sellerPods[2].position.set(lerp(18.5, 8.2, bidIn) + m23 * 14, 0.82, -1.35);
 
-        // Left: Buyer demand module glides cleanly into left vault bay
-        act2Rig.buyerPod.position.set(lerp(-4.6, -1.42, bidSlide), 0.82, 0);
-
-        // Right: Winning Seller quote locks into right vault bay while 2 non-winning quotes step back cleanly
-        act2Rig.sellerPods[0].position.set(lerp(4.6, 1.42, bidSlide), 0.82, 0);
-        act2Rig.sellerPods[1].position.set(lerp(7.6, 5.2, bidSlide), 0.82, -0.75);
-        act2Rig.sellerPods[2].position.set(lerp(10.6, 8.2, bidSlide), 0.82, -1.35);
-
-        // Interlocking Carbon + Safety-Orange Anti-Leakage Escrow Vault Arch lowers & seals both sides!
-        act2Rig.vaultArch.position.set(0, lerp(3.85, 0.04, lockDrop), 0);
-
-        camera.position.set(0, 1.35, 11.4 * portraitScale);
-        camera.lookAt(0, lerp(0.18, 0.0, bgBlend), 0);
+        // Interlocking Escrow Vault Arch descends onto both sides, then elevates cleanly out of frame
+        const archY = lerp(lerp(7.5, 0.04, vaultDown), 9.2, vaultUp);
+        act2Props.vaultArch.position.set(0, archY, 0);
       }
 
-      // ---- ACT III (0.51 -> 0.77): 90° Overhead Camera Pivot — Kuhn-Munkres 3-Lane Fleet Corridor ----
-      else if (p < 0.77) {
-        const pivotIn = smoothstep(range(p, 0.51, 0.58));
-        const cruiseK = range(p, 0.55, 0.76);
-        const toNcr = smoothstep(range(p, 0.73, 0.77));
+      // 4 & 5. ACT III FLEET CORRIDOR + CONTINUOUS HERO POD LOCKED FLUSH ON CENTER VAN BED
+      const act3Fade = smoothstep(range(p, 0.47, 0.55)) * (1 - smoothstep(range(p, 0.72, 0.81)));
+      const cruiseK = range(p, 0.55, 0.76);
+      const vanEnter = smoothstep(range(p, 0.48, 0.57));
+      const vanExit = smoothstep(range(p, 0.73, 0.81));
+      const vanScale = Math.max(0.001, vanEnter * (1 - vanExit));
+      const centerVanZ = lerp(-9, lerp(-2.0, 5.2, cruiseK), vanEnter);
 
-        bgTmp.copy(carbonColor).lerp(ncrSlateColor, toNcr);
-        scene.background = bgTmp;
+      act3Rig.root.visible = act3Fade > 0.005;
+      if (act3Rig.root.visible) {
+        act3Rig.roadMat.opacity = act3Fade;
+        act3Rig.dashMat.opacity = 0.48 * act3Fade;
+        act3Rig.edgeMat.opacity = 0.55 * act3Fade;
 
-        // Clean non-overlapping swap (no towers slicing through asphalt!)
-        const showAct4 = toNcr >= 0.5;
-        act1Rig.root.visible = false;
-        act2Rig.root.visible = false;
-        act3Rig.root.visible = !showAct4;
-        act4Rig.root.visible = showAct4;
-        shadowCatcher.visible = false;
-
-        // 3 Electric NCR Freight Vans cruise cleanly down parallel non-crossing Kuhn-Munkres lanes inside center slit
-        act3Rig.vans[0].position.set(-1.12, 0, lerp(-4.8, 3.8, cruiseK));
-        act3Rig.vans[1].position.set(0.0, 0, lerp(-2.0, 5.2, cruiseK));
-        act3Rig.vans[2].position.set(1.12, 0, lerp(-3.8, 4.2, cruiseK));
-
-        // Continuous camera climb from 1.35 (exact Act II end) -> overhead -> 15.2 (exact Act IV start)
-        const overheadY = 17.5 * Math.max(1, portraitScale * 0.9);
-        const act4EntryY = 15.2 * Math.max(1, portraitScale * 0.9);
-        const camY = lerp(lerp(1.35, overheadY, pivotIn), act4EntryY, toNcr);
-        const camZ = lerp(lerp(11.4 * portraitScale, 0.01, pivotIn), 1.8, toNcr);
-        camera.position.set(0, camY, camZ);
-        camera.lookAt(0, 0, 0);
+        act3Rig.vans[0].position.set(-1.12, 0, lerp(-11, lerp(-4.8, 3.8, cruiseK), vanEnter));
+        act3Rig.vans[1].position.set(0.0, 0, centerVanZ);
+        act3Rig.vans[2].position.set(1.12, 0, lerp(-11, lerp(-3.8, 4.2, cruiseK), vanEnter));
+        act3Rig.vans.forEach((v) => v.scale.setScalar(vanScale));
       }
 
-      // ---- ACT IV (0.77 -> 1.00): Delhi NCR Architectural Topographic Relief & 6 Illuminated Hub Towers ----
-      else {
-        const pullOut = smoothstep(range(p, 0.77, 0.96));
-        scene.background = ncrSlateColor;
+      const heroExit = 1 - vanExit;
+      const heroVisible = heroExit > 0.005;
+      heroPod.visible = heroVisible;
+      if (heroVisible) {
+        // X: Act I right rail (+2.85) -> Act II left vault bay (-1.42) -> Act III center lane (0.0)
+        const hx = lerp(lerp(2.85, -1.42, m12), 0.0, m23);
+        // Y: Flush atop van flatbed (bed top 0.29 + runner offset 0.80 * 0.58 = 0.754, scaled cleanly during exit!)
+        const dockedY = 0.754 * (1 - vanExit);
+        const hy = lerp(lerp(1.1, 0.82, m12), dockedY, m23);
+        // Z: Tracks exact center van cargo bed position with zero cab impale or exit drift
+        const hz = lerp(0, centerVanZ - 0.35 * vanScale, m23);
 
-        act1Rig.root.visible = false;
-        act2Rig.root.visible = false;
-        act3Rig.root.visible = false;
-        act4Rig.root.visible = true;
-        shadowCatcher.visible = false;
+        const hRotY = lerp(lerp(-0.14, 0, m12), -Math.PI / 2, m23);
+        const hScaleX = lerp(1.0, 0.92, m23) * heroExit;
+        const hScaleY = lerp(1.0, 0.58, m23) * heroExit;
+        const hScaleZ = lerp(1.0, 0.58, m23) * heroExit;
 
-        // Animate radial freight pulses moving cleanly along exact hub-to-core splines
+        heroPod.position.set(hx, hy, hz);
+        heroPod.rotation.set(0, hRotY, 0);
+        heroPod.scale.set(
+          Math.max(0.001, hScaleX),
+          Math.max(0.001, hScaleY),
+          Math.max(0.001, hScaleZ)
+        );
+      }
+
+      // 6. ACT IV DELHI NCR TOPOGRAPHIC NETWORK: Smoothly dissolves & rises upward out of terrain during m34!
+      const act4Fade = smoothstep(range(p, 0.73, 0.83));
+      const towerRise = easeOutCubic(range(p, 0.75, 0.88));
+      act4Rig.root.visible = act4Fade > 0.005;
+      if (act4Rig.root.visible) {
+        act4Rig.uniforms.uOpacity.value = act4Fade;
+        act4Rig.structuresGroup.scale.set(
+          lerp(0.85, 1.0, towerRise),
+          Math.max(0.001, towerRise),
+          lerp(0.85, 1.0, towerRise)
+        );
         act4Rig.pulses.forEach((item) => {
           const u = (t * item.speed + item.offset) % 1;
           item.curve.getPoint(u, item.mesh.position);
         });
-
-        // Continuous pull-out matching exact Act III end (15.2 * scale, z = 1.8)
-        const camH = lerp(15.2, 24.4, pullOut) * Math.max(1, portraitScale * 0.9);
-        camera.position.set(0, camH, lerp(1.8, 5.4, pullOut));
-        camera.lookAt(0, 0, 0);
       }
+
+      // 7. ONE CONTINUOUS SPHERICAL + DOLLY CAMERA PATH ACROSS ALL 4 ACTS (ZERO JUMPS!)
+      const parallaxX = reduced ? 0 : pointerOffsetRef.current.x * 0.28 * (1 - m23 + m34);
+      const parallaxY = reduced ? 0 : -pointerOffsetRef.current.y * 0.16 * (1 - m23 + m34);
+
+      const cam1Y = isPortrait ? 3.55 : 2.55;
+      const cam1LookY = isPortrait ? 3.55 : 2.35;
+      const cam1Z = 13.6 * portraitScale;
+
+      const cam2Y = 1.35;
+      const cam2LookY = 0.18;
+      const cam2Z = 11.4 * portraitScale;
+
+      const cam3Y = 17.5 * Math.max(1, portraitScale * 0.9);
+      const cam3Z = 0.01;
+
+      const pullOut = smoothstep(range(p, 0.82, 0.97));
+      const cam4Y = lerp(17.5, 24.6, pullOut) * Math.max(1, portraitScale * 0.9);
+      const cam4Z = lerp(0.01, 5.4, easeOutCubic(range(p, 0.76, 0.95)));
+
+      let cx = lerp(0.25, 0.0, m12);
+      let cy = lerp(cam1Y, cam2Y, m12);
+      let cz = lerp(cam1Z, cam2Z, m12);
+      let lx = lerp(0.25, 0.0, m12);
+      let ly = lerp(cam1LookY, cam2LookY, m12);
+
+      // Blend smoothly into spherical 90° overhead orbit (m23)
+      cx = lerp(cx, 0.0, m23);
+      cy = lerp(cy, cam3Y, m23);
+      cz = lerp(cz, cam3Z, m23);
+      lx = lerp(lx, 0.0, m23);
+      ly = lerp(ly, 0.0, m23);
+
+      // Blend smoothly into isometric NCR Grid relief pull-out (m34)
+      cy = lerp(cy, cam4Y, m34);
+      cz = lerp(cz, cam4Z, m34);
+
+      camera.position.set(cx + parallaxX, cy + parallaxY, cz);
+      lookTarget.set(lx, ly, 0);
+      camera.lookAt(lookTarget);
 
       renderer.render(scene, camera);
     };
 
     wakeRenderRef.current = () => {
-      visible = true;
-      if (!raf) raf = requestAnimationFrame(tick);
+      // Respect IntersectionObserver offscreen pause (never restart infinite offscreen rAF!)
+      if (visible && !raf) {
+        prevMs = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
     };
     tick();
 
@@ -979,9 +1078,15 @@ export function MarketFlowCinemaStage() {
     <section
       ref={stageRef}
       className="relative h-[500svh] w-full bg-[#F4F3EE]"
-      aria-label="MarketFlow Original 4-Act Interactive 3D Marketplace Cinema"
+      aria-label="MarketFlow Continuous 4-Act Interactive 3D Marketplace Cinema"
     >
-      <div className="sticky top-[94px] h-[calc(100svh-94px)] w-full overflow-hidden md:top-[52px] md:h-[calc(100svh-52px)]">
+      <div
+        style={{
+          top: "var(--mf-header-h, 52px)",
+          height: "calc(100svh - var(--mf-header-h, 52px))",
+        }}
+        className="sticky w-full overflow-hidden"
+      >
         {webglFallback ? (
           <div className="flex h-full items-center justify-center bg-[#F4F3EE] p-8 font-mono text-xs text-[#4A4945]">
             3D WebGL viewport unavailable; scroll below to use the live interactive solver and map.
@@ -990,7 +1095,7 @@ export function MarketFlowCinemaStage() {
           <div ref={canvasMountRef} className="absolute inset-0 h-full w-full" />
         )}
 
-        {/* ================= ACT I OVERLAY (Warm Paper Opening — Spec Crystallizer, p: 0.00 -> 0.24) ================= */}
+        {/* ================= ACT I OVERLAY (Warm Paper Opening — Optical Spec Crystallizer) ================= */}
         <div
           ref={act1Ref}
           className="pointer-events-auto absolute inset-x-0 top-0 z-20 mx-auto max-w-[1400px] px-4 pt-6 sm:px-8 sm:pt-10"
@@ -1009,15 +1114,15 @@ export function MarketFlowCinemaStage() {
               </h1>
 
               <p className="max-w-[54ch] text-[15px] leading-[1.6] text-[#4A4945]">
-                Scroll to see MarketFlow turn messy Hinglish RFQs into spec-locked Delhi NCR
-                orders, collect masked seller quotes inside an anti-leakage escrow chamber, and
-                dispatch fleets via 8-second Kuhn-Munkres matching.
+                Scroll continuously as a messy Hinglish RFQ crystallizes into a spec-locked Delhi NCR
+                cargo pod, enters our masked Anti-Leakage Escrow Chamber, docks onto electric freight
+                vans, and illuminates the 6-hub NCR dispatch grid.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <InspectorTooltip
-                  title="Buyer Side · B2B RFQ Matcher & Escrow"
-                  description="Enter English, Hindi, or Hinglish requirements, compare masked NCR suppliers, and open anti-leakage Escrow Deal Rooms."
+                  title="Buyer Side · B2B RFQ Matcher & Reverse Auction"
+                  description="Enter English, Hindi, or Hinglish requirements, broadcast masked RFQs to top 3 NCR suppliers, and lock Escrow-protected orders."
                   meta="Route: /procurement"
                   preferredSide="bottom"
                 >
@@ -1027,13 +1132,13 @@ export function MarketFlowCinemaStage() {
                 </InspectorTooltip>
 
                 <InspectorTooltip
-                  title="Seller Side · Live Catalog & Quote Inbox"
-                  description="Publish live Delhi NCR factory SKUs, toggle inventory status, and submit binding on-platform quotes to incoming masked RFQs."
+                  title="Seller Side · Factory Login, Live SKUs & Quote Desk"
+                  description="Sign in as a verified Delhi NCR factory, publish live stock, quote masked buyer RFQs, and dispatch Escrow-locked orders."
                   meta="Route: /seller"
                   preferredSide="bottom"
                 >
                   <MagneticButton href="/seller" variant="ghost">
-                    Open Seller Hub
+                    Seller Factory Login
                   </MagneticButton>
                 </InspectorTooltip>
               </div>
@@ -1042,7 +1147,7 @@ export function MarketFlowCinemaStage() {
             <div className="hidden lg:block text-right font-mono text-[11px] text-[#4A4945] space-y-1.5 pt-2">
               <div className="text-[#141413] font-semibold">CLOSED-LOOP NCR BENCHMARKS</div>
               <div>100% Slot Extraction · 25 Adversarial Cases</div>
-              <div className="text-[#166534] font-semibold">100% On-Platform Masked Escrow Guard</div>
+              <div className="text-[#166534] font-semibold">3-Role RBAC · Buyer · Seller · Admin</div>
               <div>-247.9s p95 Connaught Surge Wait Saved</div>
             </div>
           </div>
@@ -1052,7 +1157,7 @@ export function MarketFlowCinemaStage() {
         <div
           ref={splitBlackRef}
           style={{ opacity: 0 }}
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-[48%] flex-col justify-between overflow-hidden bg-[#0B0C0E] px-4 pt-5 pb-12 text-[#F4F3EE] sm:px-10 sm:pt-8 sm:pb-12 md:pr-32"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-[48%] flex-col justify-between overflow-hidden bg-[#0B0C0E] px-4 pt-5 pb-16 text-[#F4F3EE] sm:px-10 sm:pt-7 sm:pb-16 md:pr-32"
         >
           <div className="mx-auto grid w-full max-w-[1400px] gap-4 md:grid-cols-12 md:items-start">
             <div className="md:col-span-4">
@@ -1080,14 +1185,14 @@ export function MarketFlowCinemaStage() {
                   },
                   {
                     num: "02",
-                    title: "LIVE SELLER HUB",
-                    sub: "Factories publish stock & send binding ₹ quotes directly inside MarketFlow.",
+                    title: "VERIFIED SELLER AUTH",
+                    sub: "Factories sign in with GSTIN & PBKDF2 tokens to quote and manage live SKUs.",
                     href: "/seller",
                   },
                   {
                     num: "03",
                     title: "CONTACT REDACTION",
-                    sub: "Server regex scrubs phones, emails, UPI & links before messages persist.",
+                    sub: "NFKC server guard scrubs phones, emails, UPI & links before persistence.",
                     href: "/procurement",
                   },
                   {
@@ -1136,7 +1241,7 @@ export function MarketFlowCinemaStage() {
             <div className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#E0441A] sm:text-[10.5px]">
               ACT 03 · NON-CROSSING FLEET LANES
             </div>
-            <h2 className="font-display text-[clamp(15px,3.3vw,48px)] font-bold uppercase leading-[0.96] text-[#141413] break-words">
+            <h2 className="font-display text-[clamp(13px,3.2vw,48px)] font-bold uppercase leading-[0.96] tracking-tight text-[#141413]">
               GLOBAL
               <br />
               BIPARTITE
@@ -1144,8 +1249,8 @@ export function MarketFlowCinemaStage() {
               DISPATCH
             </h2>
             <p className="hidden text-xs leading-relaxed text-[#4A4945] sm:block sm:text-sm">
-              Instead of greedy nearest-van sprawl, an 8-second Kuhn-Munkres window routes Escrow-locked
-              orders down clean parallel Delhi NCR corridors.
+              Your Escrow-locked module docks seamlessly onto our electric NCR fleet—routed down
+              parallel non-crossing corridors via 8-second Kuhn-Munkres optimization.
             </p>
             <div className="font-mono text-[10px] text-[#141413] sm:text-[11px]">
               -247.9s p95 Surge Wait · Pure Python
@@ -1162,7 +1267,7 @@ export function MarketFlowCinemaStage() {
             <div className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#166534] sm:text-[10.5px]">
               CLOSED-LOOP TELEMETRY
             </div>
-            <h2 className="font-display text-[clamp(15px,3.3vw,48px)] font-bold uppercase leading-[0.96] text-[#141413] break-words">
+            <h2 className="font-display text-[clamp(13px,3.2vw,48px)] font-bold uppercase leading-[0.96] tracking-tight text-[#141413]">
               RESPONSE
               <br />
               VS. TRUST
@@ -1170,16 +1275,16 @@ export function MarketFlowCinemaStage() {
               SEPARATED
             </h2>
             <p className="hidden text-xs leading-relaxed text-[#4A4945] sm:block sm:text-sm">
-              Every seller quote measures real response speed, while every completed Escrow delivery
+              Every seller quote measures real response speed, while every confirmed Escrow delivery
               updates verified fulfilment reliability independently.
             </p>
             <div className="font-mono text-[10px] text-[#141413] sm:text-[11px]">
-              OWASP CSP + 429 Shield + RBAC
+              OWASP CSP + 429 Shield + 3-Role RBAC
             </div>
           </div>
         </div>
 
-        {/* ================= ACT IV OVERLAY (Original Delhi NCR Topographic Radial Network + 4 Portals) ================= */}
+        {/* ================= ACT IV OVERLAY (Continuous Delhi NCR Topographic Radial Grid + 4 Portals) ================= */}
         <div
           ref={act4Ref}
           style={{ opacity: 0 }}
@@ -1201,14 +1306,14 @@ export function MarketFlowCinemaStage() {
               {
                 align: "text-left",
                 title: "BUYER RFQ & ESCROW ROOM",
-                desc: "Multilingual Hinglish NLU, masked matches & anti-leakage quoting.",
+                desc: "Reverse-auction masked broadcast, quote matrix & Escrow lock.",
                 href: "/procurement",
                 cta: "Open Buyer Side",
               },
               {
                 align: "text-right",
                 title: "SELLER HUB & QUOTE INBOX",
-                desc: "Publish live Delhi NCR SKUs, toggle stock & send binding quotes.",
+                desc: "GSTIN factory login, live SKU stock & binding on-platform quotes.",
                 href: "/seller",
                 cta: "Open Seller Hub",
               },
@@ -1271,22 +1376,26 @@ export function MarketFlowCinemaStage() {
 
         {/* ================= BOTTOM SCROLL PROGRESS BAR ================= */}
         <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-30">
-          <div className="flex items-center justify-between px-4 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em]">
+          <div className="flex items-center justify-between gap-2 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] sm:px-4">
             <span
-              className={
-                activeAct === 0 || activeAct === 2 ? "text-[#141413]/80" : "text-white/80"
-              }
+              className={`rounded-full px-2.5 py-0.5 backdrop-blur-sm ${
+                activeAct === 0
+                  ? "bg-[#F4F3EE]/85 text-[#141413]/85"
+                  : "bg-[#141413]/80 text-[#F4F3EE]/90"
+              }`}
             >
-              SCROLL TO DRIVE 3D ENGINE · ACT 0{activeAct + 1} / 04
+              CONTINUOUS 3D ENGINE · ACT 0{activeAct + 1} / 04
             </span>
             <button
               type="button"
               onClick={() => scrollToTarget("#maquette-3d")}
-              className={`inline-flex items-center gap-1 transition hover:text-[#E0441A] ${
-                activeAct === 0 || activeAct === 2 ? "text-[#141413]" : "text-white"
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 backdrop-blur-sm transition hover:text-[#E0441A] ${
+                activeAct === 0
+                  ? "bg-[#F4F3EE]/85 text-[#141413]"
+                  : "bg-[#141413]/80 text-[#F4F3EE]"
               }`}
             >
-              <span>Skip to Interactive Tools</span>
+              <span>Skip to Tools</span>
               <ChevronDown className="size-3" />
             </button>
           </div>

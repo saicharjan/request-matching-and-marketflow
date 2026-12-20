@@ -5,12 +5,15 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  Award,
   Building2,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
+  FileCheck2,
   KeyRound,
   Loader2,
   Lock,
@@ -18,6 +21,8 @@ import {
   MapPin,
   MessageSquare,
   Package,
+  Printer,
+  Radio,
   RefreshCw,
   RotateCcw,
   Search,
@@ -28,10 +33,12 @@ import {
   Store,
   Truck,
   X,
+  XCircle,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { InspectorTooltip } from "@/components/InspectorTooltip";
 import { TiltSurface } from "@/components/TiltSurface";
@@ -194,6 +201,101 @@ type DealMutationResponse = {
   leakage_reasons?: string[];
 };
 
+type BroadcastDealsResponse = {
+  broadcast: boolean;
+  rfq_group_id: string;
+  count: number;
+  leakage_shield_triggered?: boolean;
+  leakage_reasons?: string[];
+  deals: MarketplaceDeal[];
+};
+
+type BroadcastBannerState = {
+  rfqGroupId: string;
+  count: number;
+  productName: string;
+  quantity: number;
+  unit: string;
+  city: string;
+  supplierHandles: string[];
+};
+
+type ComparisonGroup = {
+  id: string;
+  isRfqGroup: boolean;
+  title: string;
+  subtitle: string;
+  deals: MarketplaceDeal[];
+};
+
+type BarcodeBar = {
+  x: number;
+  width: number;
+  tall?: boolean;
+};
+
+function buildGatePassBarcode(code: string): { bars: BarcodeBar[]; totalWidth: number } {
+  const normalized = (code || "NCR-GP-VERIFIED").toUpperCase();
+  const bars: BarcodeBar[] = [];
+  let cursor = 6;
+
+  // Start guard bars
+  bars.push({ x: cursor, width: 2, tall: true });
+  cursor += 4;
+  bars.push({ x: cursor, width: 1, tall: true });
+  cursor += 3;
+  bars.push({ x: cursor, width: 2, tall: true });
+  cursor += 4;
+
+  // Deterministic character-to-bar pattern (zero randomness)
+  for (let i = 0; i < normalized.length; i += 1) {
+    const ch = normalized.charCodeAt(i);
+    const seed = (ch * 31 + i * 17) & 0xff;
+    const w1 = (seed % 3) + 1;
+    const s1 = ((seed >> 2) % 2) + 1;
+    const w2 = ((seed >> 3) % 2) + 1;
+    const s2 = ((seed >> 4) % 3) + 1;
+    const w3 = ((seed >> 6) % 3) + 1;
+    const s3 = 2;
+
+    bars.push({ x: cursor, width: w1 });
+    cursor += w1 + s1;
+    bars.push({ x: cursor, width: w2 });
+    cursor += w2 + s2;
+    bars.push({ x: cursor, width: w3 });
+    cursor += w3 + s3;
+  }
+
+  // Stop guard bars
+  bars.push({ x: cursor, width: 2, tall: true });
+  cursor += 4;
+  bars.push({ x: cursor, width: 1, tall: true });
+  cursor += 3;
+  bars.push({ x: cursor, width: 2, tall: true });
+  cursor += 8;
+
+  return { bars, totalWidth: cursor };
+}
+
+function formatCertificateTimestamp(iso: string | null): string {
+  if (!iso) return "Issued Live · Delhi NCR";
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return "Issued Live · Delhi NCR";
+    return `${new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(dt)} IST`;
+  } catch {
+    return "Issued Live · Delhi NCR";
+  }
+}
+
 function formatInr(amount: number): string {
   if (!Number.isFinite(amount)) return "0";
   return Number.isInteger(amount)
@@ -339,9 +441,18 @@ export default function ProcurementPage() {
   const [dealsRefreshing, setDealsRefreshing] = useState(false);
   const [dealError, setDealError] = useState<string | null>(null);
   const [creatingDealForId, setCreatingDealForId] = useState<string | null>(null);
+  const [broadcasting, setBroadcasting] = useState(false);
   const [dealCreatedBanner, setDealCreatedBanner] = useState<MarketplaceDeal | null>(null);
+  const [broadcastBanner, setBroadcastBanner] = useState<BroadcastBannerState | null>(null);
   const [lockingDealId, setLockingDealId] = useState<string | null>(null);
   const [fulfillingDealId, setFulfillingDealId] = useState<string | null>(null);
+  const [cancellingDealId, setCancellingDealId] = useState<string | null>(null);
+  const [certificateDealId, setCertificateDealId] = useState<string | null>(null);
+  const [copiedGatePass, setCopiedGatePass] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+  const certificateTriggerRef = useRef<HTMLElement | null>(null);
+  const certificateCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasCertificateOpenRef = useRef(false);
   const [messageDrafts, setMessageDrafts] = useState<Record<string, string>>({});
   const [sendingMsgDealId, setSendingMsgDealId] = useState<string | null>(null);
   const [testingShieldDealId, setTestingShieldDealId] = useState<string | null>(null);
@@ -373,6 +484,55 @@ export default function ProcurementPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  function openCertificateModal(dealId: string) {
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      certificateTriggerRef.current = document.activeElement;
+    }
+    setCopiedGatePass(false);
+    setCertificateDealId(dealId);
+  }
+
+  useEffect(() => {
+    if (!certificateDealId) {
+      if (wasCertificateOpenRef.current) {
+        wasCertificateOpenRef.current = false;
+        const prevEl = certificateTriggerRef.current;
+        certificateTriggerRef.current = null;
+        if (prevEl && prevEl.isConnected) {
+          window.requestAnimationFrame(() => {
+            prevEl.focus();
+          });
+        }
+      }
+      return;
+    }
+
+    wasCertificateOpenRef.current = true;
+    const rafId = window.requestAnimationFrame(() => {
+      certificateCloseBtnRef.current?.focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setCertificateDealId(null);
+        setCopiedGatePass(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [certificateDealId]);
 
   async function refreshDeals() {
     setDealsRefreshing(true);
@@ -436,6 +596,7 @@ export default function ProcurementPage() {
       });
       upsertDealInState(res.deal);
       setDealsLoaded(true);
+      setBroadcastBanner(null);
       setDealCreatedBanner(res.deal);
       setTab("deals");
     } catch (err) {
@@ -445,11 +606,75 @@ export default function ProcurementPage() {
     }
   }
 
+  async function handleBroadcastReverseAuction() {
+    if (!result || result.matches.length < 2 || broadcasting || creatingDealForId !== null) return;
+    setBroadcasting(true);
+    setError(null);
+    setDealError(null);
+    try {
+      const topMatches = result.matches.slice(0, 3);
+      const leadSupplier = topMatches[0];
+      const catalogMatch = catalog.find((c) => c.id === leadSupplier.id);
+      const productSlug =
+        result.extracted.product ||
+        catalogMatch?.product ||
+        leadSupplier.product_name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+      const quantity =
+        result.extracted.quantity !== null && result.extracted.quantity > 0
+          ? result.extracted.quantity
+          : Math.max(...topMatches.map((m) => m.moq));
+      const productName = result.extracted.product_name || leadSupplier.product_name;
+      const unit = result.extracted.unit || leadSupplier.unit;
+      const city = result.extracted.city || leadSupplier.city || "Delhi";
+
+      const res = await apiFetch<BroadcastDealsResponse>("/api/v1/marketplace/deals/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          supplier_ids: topMatches.map((m) => m.id),
+          product: productSlug,
+          product_name: productName,
+          specs: result.extracted.specs.length > 0 ? result.extracted.specs : leadSupplier.specs,
+          quantity,
+          unit,
+          city,
+          session_id: result.session_id,
+          buyer_visitor_id: getVisitorId(),
+        }),
+      });
+
+      setDealCreatedBanner(null);
+      setBroadcastBanner({
+        rfqGroupId: res.rfq_group_id,
+        count: res.count,
+        productName,
+        quantity,
+        unit,
+        city,
+        supplierHandles: res.deals.map((d) => d.supplier_masked_name),
+      });
+      await refreshDeals();
+      setTab("deals");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to broadcast masked RFQ to top suppliers."
+      );
+    } finally {
+      setBroadcasting(false);
+    }
+  }
+
   async function handleSendDealMessage(
     dealId: string,
     textOverride?: string,
     isLeakageTest = false
   ) {
+    const targetDeal = deals.find((d) => d.deal_id === dealId);
+    if (targetDeal && (targetDeal.status === "cancelled" || targetDeal.status === "delivered")) {
+      return;
+    }
     const raw = (textOverride ?? messageDrafts[dealId] ?? "").trim();
     if (!raw) return;
     if (sendingMsgDealId === dealId || testingShieldDealId === dealId) return;
@@ -525,6 +750,74 @@ export default function ProcurementPage() {
       setDealError(err instanceof Error ? err.message : "Failed to release Escrow.");
     } finally {
       setFulfillingDealId(null);
+    }
+  }
+
+  async function handleCancelDeal(deal: MarketplaceDeal) {
+    if (cancellingDealId) return;
+    setCancellingDealId(deal.deal_id);
+    setDealError(null);
+    try {
+      const res = await apiFetch<DealMutationResponse>(
+        `/api/v1/marketplace/deals/${encodeURIComponent(deal.deal_id)}/cancel`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            reason:
+              deal.status === "escrow_locked"
+                ? "Buyer cancelled order before fleet pickup and requested instant Escrow refund."
+                : "Buyer closed RFQ Deal Room prior to Escrow Lock.",
+          }),
+        }
+      );
+      upsertDealInState(res.deal);
+      if (certificateDealId === deal.deal_id) {
+        setCertificateDealId(null);
+        setCopiedGatePass(false);
+      }
+    } catch (err) {
+      setDealError(err instanceof Error ? err.message : "Failed to cancel deal room.");
+    } finally {
+      setCancellingDealId(null);
+    }
+  }
+
+  async function handleCopyGatePass(deal: MarketplaceDeal) {
+    const subtotal =
+      deal.quoted_total_inr ??
+      Math.round((deal.quoted_unit_price ?? deal.list_unit_price) * deal.quantity * 100) / 100;
+    const gstAmount = Math.round(subtotal * 0.18 * 100) / 100;
+    const feeAmount =
+      deal.platform_escrow_fee_inr ?? Math.round(subtotal * escrowFeeRate * 100) / 100;
+    const totalProtected = Math.round((subtotal + gstAmount + feeAmount) * 100) / 100;
+
+    const manifestText = [
+      "MARKETFLOW VERIFIED ESCROW CERTIFICATE & NCR DISPATCH GATE PASS",
+      `Deal ID: ${deal.deal_id}`,
+      `Escrow Ref: ${deal.escrow_ref ?? "MF-ESC-LOCKED"}`,
+      `NCR Gate Pass: ${deal.gate_pass_code ?? "ISSUED"}`,
+      `Verified Factory: ${deal.supplier_real_name ?? deal.supplier_masked_name}`,
+      `Buyer Alias: ${deal.buyer_alias}`,
+      `Consignment: ${deal.quantity.toLocaleString("en-IN")} ${deal.unit} ${deal.product_name}${deal.specs.length > 0 ? ` (${deal.specs.join(", ")})` : ""}`,
+      `NCR Hub: ${deal.city} · ${deal.zone_id}`,
+      `Subtotal: INR ${formatInr(subtotal)} | Est. GST 18%: INR ${formatInr(gstAmount)} | Escrow Guarantee: INR ${formatInr(feeAmount)}`,
+      `Total Protected Settlement: INR ${formatInr(totalProtected)}`,
+      `Anti-Leakage Compliance: ${deal.leakage_blocked_count} contact attempts blocked pre-Escrow`,
+    ].join("\n");
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(manifestText);
+      }
+      setCopiedGatePass(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedGatePass(false);
+      }, 2400);
+    } catch {
+      setDealError("Clipboard access was blocked by the browser. Use Print / Save PDF instead.");
     }
   }
 
@@ -633,9 +926,66 @@ export default function ProcurementPage() {
     .reduce((acc, d) => acc + (d.quoted_total_inr ?? 0), 0);
   const totalLeakageBlocked = deals.reduce((acc, d) => acc + (d.leakage_blocked_count || 0), 0);
   const escrowFeePct = Number((escrowFeeRate * 100).toFixed(2));
+  const certificateDeal = useMemo(
+    () => deals.find((d) => d.deal_id === certificateDealId) ?? null,
+    [deals, certificateDealId]
+  );
+
+  const comparisonGroups = useMemo<ComparisonGroup[]>(() => {
+    const activeDeals = deals.filter((d) => d.status !== "cancelled");
+    const groupsByRfq = new Map<string, MarketplaceDeal[]>();
+
+    for (const deal of activeDeals) {
+      const gid = deal.rfq_group_id?.trim();
+      if (!gid) continue;
+      const list = groupsByRfq.get(gid) ?? [];
+      list.push(deal);
+      groupsByRfq.set(gid, list);
+    }
+
+    const resultGroups: ComparisonGroup[] = [];
+    const coveredDealIds = new Set<string>();
+
+    for (const [gid, groupDeals] of groupsByRfq.entries()) {
+      if (groupDeals.length >= 2) {
+        for (const d of groupDeals) {
+          coveredDealIds.add(d.deal_id);
+        }
+        const lead = groupDeals[0];
+        resultGroups.push({
+          id: gid,
+          isRfqGroup: true,
+          title: `Reverse-Auction Broadcast · ${gid}`,
+          subtitle: `${lead.quantity.toLocaleString("en-IN")} ${lead.unit} ${lead.product_name} · ${lead.city} (${lead.zone_id})`,
+          deals: groupDeals,
+        });
+      }
+    }
+
+    const ungroupedQuoted = activeDeals.filter(
+      (d) =>
+        !coveredDealIds.has(d.deal_id) &&
+        d.status !== "rfq_sent" &&
+        d.quoted_unit_price !== null &&
+        d.quoted_total_inr !== null
+    );
+
+    if (ungroupedQuoted.length >= 2) {
+      resultGroups.push({
+        id: "QUOTED-OFFERS-COMPARE",
+        isRfqGroup: false,
+        title: "Side-by-Side Quoted Offers Matrix",
+        subtitle: `${ungroupedQuoted.length} active binding quotes compared by landed cost, list savings & NCR lead time`,
+        deals: ungroupedQuoted,
+      });
+    }
+
+    return resultGroups;
+  }, [deals]);
 
   return (
-    <div className="space-y-6">
+    <>
+      <div className={certificateDeal ? "space-y-6 print:hidden" : "space-y-6"}>
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#CFCAC0] pb-5">
         <div className="max-w-2xl">
           <h1 className="font-display text-3xl font-bold text-[#141413] sm:text-4xl">
@@ -1263,6 +1613,74 @@ export default function ProcurementPage() {
                   {/* Ranked Supplier Shortlist */}
                   {result.matches.length > 0 ? (
                     <div className="space-y-4">
+                      {result.matches.length >= 2 ? (
+                        <div className="mf-carbon flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
+                              <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#E0441A]/50 bg-[#E0441A]/15 px-2 py-0.5 font-semibold tracking-[0.04em] text-[#E0441A]">
+                                <Radio size={12} strokeWidth={1.75} aria-hidden="true" />
+                                <span>
+                                  REVERSE AUCTION · TOP {Math.min(3, result.matches.length)} NCR FACTORIES
+                                </span>
+                              </span>
+                              <span className="text-[#A9A396]">
+                                Masked identities · Side-by-side quote matrix
+                              </span>
+                            </div>
+                            <h3 className="font-display text-base font-bold text-[#F5F3EE]">
+                              Run a 1-Click Competitive Reverse Auction
+                            </h3>
+                            <p className="text-xs leading-relaxed text-[#CFCAC0]">
+                              Send one masked RFQ simultaneously to the top {Math.min(3, result.matches.length)} ranked factories so competing INR quotes land side-by-side in Escrow Deal Rooms.
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              {result.matches.slice(0, 3).map((m, i) => (
+                                <span
+                                  key={m.id}
+                                  className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#2B2B28] bg-[#1E1E1C] px-2 py-0.5 font-mono text-[10.5px] text-[#EBE8E1]"
+                                >
+                                  <span className="font-semibold text-[#E0441A]">#{i + 1}</span>
+                                  <span>{m.masked_name || `VERIFIED-${m.id}`}</span>
+                                  <span className="text-[#A9A396]">
+                                    ₹{formatInr(m.unit_price)}/{m.unit}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="shrink-0">
+                            <InspectorTooltip
+                              title="Broadcast Masked Reverse-Auction RFQ"
+                              description={`Opens ${Math.min(3, result.matches.length)} linked identity-masked Deal Rooms under one shared rfq_group_id so factories compete on INR price and NCR delivery speed.`}
+                              meta="POST /api/v1/marketplace/deals/broadcast"
+                            >
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.98 }}
+                                disabled={broadcasting || creatingDealForId !== null}
+                                onClick={() => void handleBroadcastReverseAuction()}
+                                className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#141413]"
+                              >
+                                {broadcasting ? (
+                                  <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
+                                ) : (
+                                  <Radio size={14} strokeWidth={1.75} aria-hidden="true" />
+                                )}
+                                <span>
+                                  {broadcasting
+                                    ? "Broadcasting Masked RFQ…"
+                                    : `Broadcast Masked RFQ to Top ${Math.min(
+                                        3,
+                                        result.matches.length
+                                      )} Suppliers (Reverse Auction)`}
+                                </span>
+                              </motion.button>
+                            </InspectorTooltip>
+                          </div>
+                        </div>
+                      ) : null}
+
                       {result.matches.map((m, idx) => {
                         const showBreakdown = expandedBreakdownId === m.id;
                         const currentFeedback = feedbackLog[m.id];
@@ -1462,7 +1880,7 @@ export default function ProcurementPage() {
                                   <motion.button
                                     type="button"
                                     whileTap={{ scale: 0.97 }}
-                                    disabled={creatingDealForId !== null}
+                                    disabled={creatingDealForId !== null || broadcasting}
                                     onClick={() => void handleCreateMaskedDeal(m)}
                                     className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2 text-xs disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
                                   >
@@ -1764,6 +2182,77 @@ export default function ProcurementPage() {
               </div>
             </div>
 
+            {/* Confirmation Banner after Reverse-Auction Broadcast */}
+            <AnimatePresence>
+              {broadcastBanner ? (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  role="status"
+                  aria-live="polite"
+                  className="mf-carbon flex flex-wrap items-center justify-between gap-4 p-4 text-xs"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <Radio
+                      size={16}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      className="mt-0.5 shrink-0 text-[#E0441A]"
+                    />
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-sm font-bold text-[#F5F3EE]">
+                          Reverse-Auction Broadcast Sent to {broadcastBanner.count} Masked Factories
+                        </span>
+                        <span className="rounded-[3px] border border-[#E0441A]/50 bg-[#E0441A]/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#E0441A]">
+                          {broadcastBanner.rfqGroupId}
+                        </span>
+                      </div>
+                      <p className="text-[#CFCAC0]">
+                        {broadcastBanner.quantity.toLocaleString("en-IN")} {broadcastBanner.unit}{" "}
+                        {broadcastBanner.productName} ({broadcastBanner.city}) dispatched to{" "}
+                        <span className="font-mono text-[#F5F3EE]">
+                          {broadcastBanner.supplierHandles.join(", ")}
+                        </span>
+                        . Submit competing factory bids on Seller Hub to compare them side-by-side below.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <InspectorTooltip
+                      title="Quote Broadcast RFQs on Seller Hub"
+                      description={`Open /seller to submit competing binding quotes for broadcast group ${broadcastBanner.rfqGroupId} and trigger live BEST RATE & FASTEST scoring.`}
+                      meta={`Group ${broadcastBanner.rfqGroupId} · /seller`}
+                    >
+                      <Link
+                        href="/seller"
+                        className="mf-btn-accent inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/60"
+                      >
+                        <Store size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Quote Broadcast RFQs on /seller</span>
+                        <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                    </InspectorTooltip>
+                    <InspectorTooltip
+                      title="Dismiss Broadcast Banner"
+                      description="Closes this reverse-auction broadcast confirmation strip."
+                      meta="UI Control"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setBroadcastBanner(null)}
+                        aria-label="Dismiss broadcast confirmation banner"
+                        className="rounded-full p-1 text-[#CFCAC0] transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      >
+                        <X size={14} strokeWidth={1.75} />
+                      </button>
+                    </InspectorTooltip>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+
             {/* Confirmation Banner after opening a Deal Room from RFQ Assistant */}
             <AnimatePresence>
               {dealCreatedBanner ? (
@@ -1904,14 +2393,372 @@ export default function ProcurementPage() {
               </div>
             ) : (
               <div className="space-y-5">
+                {/* Side-by-Side Reverse-Auction Quote Comparison Matrices */}
+                {comparisonGroups.map((group) => {
+                  const quotedCandidates = group.deals.filter(
+                    (d) =>
+                      d.status !== "rfq_sent" &&
+                      d.quoted_unit_price !== null &&
+                      d.quoted_total_inr !== null
+                  );
+                  const minQuotedTotal =
+                    quotedCandidates.length > 0
+                      ? Math.min(...quotedCandidates.map((d) => d.quoted_total_inr ?? Infinity))
+                      : null;
+                  const leadTimeCandidates = quotedCandidates.filter(
+                    (d) => d.quoted_lead_time_days !== null
+                  );
+                  const minLeadTimeDays =
+                    leadTimeCandidates.length > 0
+                      ? Math.min(
+                          ...leadTimeCandidates.map((d) => d.quoted_lead_time_days ?? Infinity)
+                        )
+                      : null;
+                  const pendingQuotesCount = group.deals.filter(
+                    (d) => d.status === "rfq_sent"
+                  ).length;
+
+                  return (
+                    <section
+                      key={group.id}
+                      aria-label={group.title}
+                      className="mf-panel overflow-hidden border-[#141413]/30"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CFCAC0] bg-[#EBE8E1] px-5 py-4">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#141413] bg-[#141413] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#F5F3EE]">
+                              <Radio size={11} strokeWidth={1.75} aria-hidden="true" />
+                              <span>{group.isRfqGroup ? group.id : "QUOTE MATRIX"}</span>
+                            </span>
+                            <h3 className="font-display text-base font-bold text-[#141413]">
+                              {group.title}
+                            </h3>
+                          </div>
+                          <p className="font-mono text-[11px] text-[#4A4945]">{group.subtitle}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] font-medium tabular-nums text-[#141413]">
+                            {quotedCandidates.length}/{group.deals.length} quoted
+                          </span>
+                          {pendingQuotesCount > 0 ? (
+                            <InspectorTooltip
+                              title="Submit Competing Seller Quotes"
+                              description={`${pendingQuotesCount} supplier ${
+                                pendingQuotesCount === 1 ? "room is" : "rooms are"
+                              } still awaiting binding INR bids. Open Seller Hub to submit competing quotes and populate the full matrix.`}
+                              meta="Two-Sided Reverse Auction · /seller"
+                            >
+                              <Link
+                                href="/seller"
+                                className="mf-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                              >
+                                <Store size={12} strokeWidth={1.75} aria-hidden="true" />
+                                <span>Quote Pending ({pendingQuotesCount}) on /seller</span>
+                              </Link>
+                            </InspectorTooltip>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto p-4 sm:p-5">
+                        <table className="w-full min-w-[760px] text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[#CFCAC0] font-mono text-[10.5px] font-medium text-[#74716B]">
+                              <th className="py-2.5 pr-4">Masked Supplier Handle</th>
+                              <th className="py-2.5 pr-4">Status</th>
+                              <th className="py-2.5 pr-4 text-right">Quoted Unit Price (₹)</th>
+                              <th className="py-2.5 pr-4 text-right">
+                                Total Landed Cost (+ {escrowFeePct}% Escrow)
+                              </th>
+                              <th className="py-2.5 pr-4 text-right">Lead Time (Days)</th>
+                              <th className="py-2.5 pr-4">Stock Confirmed</th>
+                              <th className="py-2.5 text-right">Escrow Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#CFCAC0]/75">
+                            {group.deals.map((d) => {
+                              const st = dealStatusMeta(d.status);
+                              const hasQuote =
+                                d.status !== "rfq_sent" &&
+                                d.quoted_unit_price !== null &&
+                                d.quoted_total_inr !== null;
+                              const isBestRate =
+                                hasQuote &&
+                                minQuotedTotal !== null &&
+                                d.quoted_total_inr === minQuotedTotal;
+                              const isFastest =
+                                hasQuote &&
+                                minLeadTimeDays !== null &&
+                                d.quoted_lead_time_days === minLeadTimeDays;
+                              const listTotal = d.list_unit_price * d.quantity;
+                              const quotedTotal = d.quoted_total_inr;
+                              const feeInr =
+                                d.platform_escrow_fee_inr ??
+                                (quotedTotal !== null
+                                  ? Math.round(quotedTotal * escrowFeeRate * 100) / 100
+                                  : null);
+                              const landedTotal =
+                                quotedTotal !== null && feeInr !== null
+                                  ? Math.round((quotedTotal + feeInr) * 100) / 100
+                                  : null;
+                              const savingsInr =
+                                quotedTotal !== null
+                                  ? Math.round((listTotal - quotedTotal) * 100) / 100
+                                  : null;
+                              const savingsPct =
+                                savingsInr !== null && listTotal > 0
+                                  ? (savingsInr / listTotal) * 100
+                                  : null;
+                              const isLockingRow = lockingDealId === d.deal_id;
+
+                              return (
+                                <tr
+                                  key={d.deal_id}
+                                  className={`transition-colors ${
+                                    isBestRate
+                                      ? "bg-[#166534]/[0.055] hover:bg-[#166534]/[0.09]"
+                                      : "hover:bg-[#EBE8E1]/65"
+                                  }`}
+                                >
+                                  <td className="py-3 pr-4">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-display text-xs font-bold text-[#141413]">
+                                        {d.identity_unlocked && d.supplier_real_name
+                                          ? d.supplier_real_name
+                                          : d.supplier_masked_name}
+                                      </span>
+                                      {isBestRate ? (
+                                        <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#166534] bg-[#166534] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.04em] text-[#F5F3EE]">
+                                          <Award size={10} strokeWidth={2} aria-hidden="true" />
+                                          <span>BEST RATE</span>
+                                        </span>
+                                      ) : null}
+                                      {isFastest ? (
+                                        <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#E0441A] bg-[#E0441A]/12 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.04em] text-[#E0441A]">
+                                          <Zap size={10} strokeWidth={2} aria-hidden="true" />
+                                          <span>FASTEST</span>
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    <div className="mt-0.5 font-mono text-[10.5px] text-[#74716B]">
+                                      {d.deal_id} · {d.city}
+                                      {d.identity_unlocked && d.supplier_real_name
+                                        ? ` · ${d.supplier_masked_name}`
+                                        : ""}
+                                      {!group.isRfqGroup
+                                        ? ` · ${d.quantity.toLocaleString("en-IN")} ${d.unit} ${d.product_name}`
+                                        : ""}
+                                    </div>
+                                  </td>
+
+                                  <td className="py-3 pr-4">
+                                    <span
+                                      className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${st.className}`}
+                                    >
+                                      {st.label}
+                                    </span>
+                                  </td>
+
+                                  <td className="py-3 pr-4 text-right font-mono tabular-nums">
+                                    {hasQuote && d.quoted_unit_price !== null ? (
+                                      <>
+                                        <div className="font-semibold text-[#141413]">
+                                          ₹{formatInr(d.quoted_unit_price)}/{d.unit}
+                                        </div>
+                                        <div className="text-[10.5px] text-[#74716B]">
+                                          List ₹{formatInr(d.list_unit_price)}/{d.unit}
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <div className="text-[#74716B]">Pending</div>
+                                        <div className="text-[10.5px] text-[#74716B]">
+                                          List ₹{formatInr(d.list_unit_price)}/{d.unit}
+                                        </div>
+                                      </>
+                                    )}
+                                  </td>
+
+                                  <td className="py-3 pr-4 text-right font-mono tabular-nums">
+                                    {hasQuote && landedTotal !== null && quotedTotal !== null ? (
+                                      <>
+                                        <div className="font-semibold text-[#141413]">
+                                          ₹{formatInr(landedTotal)}
+                                        </div>
+                                        <div className="text-[10.5px] text-[#74716B]">
+                                          ₹{formatInr(quotedTotal)} + ₹{formatInr(feeInr ?? 0)} fee
+                                        </div>
+                                        {savingsInr !== null && savingsPct !== null ? (
+                                          <div
+                                            className={`mt-0.5 text-[10.5px] font-semibold ${
+                                              savingsInr > 0
+                                                ? "text-[#166534]"
+                                                : savingsInr < 0
+                                                ? "text-[#B45309]"
+                                                : "text-[#74716B]"
+                                            }`}
+                                          >
+                                            {savingsInr > 0
+                                              ? `Save ₹${formatInr(savingsInr)} (${savingsPct.toFixed(1)}% vs list)`
+                                              : savingsInr < 0
+                                              ? `+₹${formatInr(Math.abs(savingsInr))} vs list`
+                                              : "At list benchmark"}
+                                          </div>
+                                        ) : null}
+                                      </>
+                                    ) : (
+                                      <span className="text-[#74716B]">—</span>
+                                    )}
+                                  </td>
+
+                                  <td className="py-3 pr-4 text-right font-mono tabular-nums">
+                                    {hasQuote && d.quoted_lead_time_days !== null ? (
+                                      <span
+                                        className={`font-semibold ${
+                                          isFastest ? "text-[#E0441A]" : "text-[#141413]"
+                                        }`}
+                                      >
+                                        {d.quoted_lead_time_days}{" "}
+                                        {d.quoted_lead_time_days === 1 ? "day" : "days"}
+                                      </span>
+                                    ) : (
+                                      <span className="text-[#74716B]">—</span>
+                                    )}
+                                  </td>
+
+                                  <td className="py-3 pr-4">
+                                    {hasQuote ? (
+                                      <span
+                                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                          d.stock_confirmed
+                                            ? "border-[#166534]/30 bg-[#166534]/10 text-[#166534]"
+                                            : "border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]"
+                                        }`}
+                                      >
+                                        <CheckCircle2
+                                          size={11}
+                                          strokeWidth={1.75}
+                                          aria-hidden="true"
+                                        />
+                                        <span>
+                                          {d.stock_confirmed ? "Confirmed Ready" : "Made-to-Order"}
+                                        </span>
+                                      </span>
+                                    ) : (
+                                      <span className="font-mono text-[10.5px] text-[#74716B]">
+                                        Awaiting quote
+                                      </span>
+                                    )}
+                                  </td>
+
+                                  <td className="py-3 text-right">
+                                    {d.status === "quoted" ? (
+                                      <InspectorTooltip
+                                        title="Lock Winning Bid in Escrow"
+                                        description={`Accepts ${d.supplier_masked_name}'s binding bid of ₹${formatInr(
+                                          landedTotal ?? 0
+                                        )} landed (incl. ${escrowFeePct}% Escrow), unlocking verified factory identity and NCR Gate Pass.`}
+                                        meta={`POST /api/v1/marketplace/deals/${d.deal_id}/escrow`}
+                                      >
+                                        <motion.button
+                                          type="button"
+                                          whileTap={{ scale: 0.97 }}
+                                          disabled={lockingDealId !== null}
+                                          onClick={() => void handleLockEscrow(d.deal_id)}
+                                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 ${
+                                            isBestRate
+                                              ? "mf-btn-accent focus-visible:ring-[#E0441A]/50"
+                                              : "mf-btn-primary focus-visible:ring-[#141413]/40"
+                                          }`}
+                                        >
+                                          {isLockingRow ? (
+                                            <Loader2
+                                              size={12}
+                                              strokeWidth={1.75}
+                                              className="animate-spin"
+                                            />
+                                          ) : (
+                                            <ShieldCheck
+                                              size={12}
+                                              strokeWidth={1.75}
+                                              aria-hidden="true"
+                                            />
+                                          )}
+                                          <span>
+                                            {isLockingRow
+                                              ? "Locking…"
+                                              : "Lock Winning Bid in Escrow"}
+                                          </span>
+                                        </motion.button>
+                                      </InspectorTooltip>
+                                    ) : d.status === "rfq_sent" ? (
+                                      <InspectorTooltip
+                                        title="Submit Quote on Seller Hub"
+                                        description={`Switch to /seller to quote deal ${d.deal_id} for ${d.supplier_masked_name}.`}
+                                        meta="Two-Sided Loop · /seller"
+                                      >
+                                        <Link
+                                          href="/seller"
+                                          className="mf-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                                        >
+                                          <Store size={11} strokeWidth={1.75} aria-hidden="true" />
+                                          <span>Quote on /seller</span>
+                                        </Link>
+                                      </InspectorTooltip>
+                                    ) : (
+                                      <InspectorTooltip
+                                        title="Open Escrow Certificate & Gate Pass"
+                                        description={`Inspect printable Escrow certificate, GST breakdown, and NCR Gate Pass barcode for ${d.deal_id}.`}
+                                        meta={`Gate Pass · ${d.gate_pass_code ?? "Issued"}`}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => openCertificateModal(d.deal_id)}
+                                          className="mf-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                                        >
+                                          <FileCheck2
+                                            size={12}
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                          />
+                                          <span>Gate Pass</span>
+                                        </button>
+                                      </InspectorTooltip>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  );
+                })}
+
                 {deals.map((deal) => {
                   const statusMeta = dealStatusMeta(deal.status);
                   const milestones = getMilestoneSteps(deal.status);
-                  const isNewlyCreated = dealCreatedBanner?.deal_id === deal.deal_id;
+                  const isNewlyCreated =
+                    dealCreatedBanner?.deal_id === deal.deal_id ||
+                    (broadcastBanner !== null && deal.rfq_group_id === broadcastBanner.rfqGroupId);
                   const isLocking = lockingDealId === deal.deal_id;
                   const isFulfilling = fulfillingDealId === deal.deal_id;
+                  const isCancelling = cancellingDealId === deal.deal_id;
                   const isSendingMsg = sendingMsgDealId === deal.deal_id;
                   const isTestingShield = testingShieldDealId === deal.deal_id;
+                  const canCancelPrePickup =
+                    deal.status === "rfq_sent" ||
+                    deal.status === "quoted" ||
+                    deal.status === "escrow_locked";
+                  const canViewCertificate =
+                    deal.status === "escrow_locked" ||
+                    deal.status === "pickup_dispatched" ||
+                    deal.status === "delivered";
+                  const isDealClosed =
+                    deal.status === "cancelled" || deal.status === "delivered";
                   const draft = messageDrafts[deal.deal_id] ?? "";
                   const recentRedactionReasons = leakageNoticeByDeal[deal.deal_id];
 
@@ -1929,6 +2776,12 @@ export default function ProcurementPage() {
                             <span className="rounded-[4px] border border-[#141413] bg-[#141413] px-2 py-0.5 font-semibold text-[#F5F3EE]">
                               {deal.deal_id}
                             </span>
+                            {deal.rfq_group_id ? (
+                              <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#E0441A]/35 bg-[#E0441A]/10 px-2 py-0.5 font-semibold text-[#E0441A]">
+                                <Radio size={10} strokeWidth={1.75} aria-hidden="true" />
+                                <span>{deal.rfq_group_id}</span>
+                              </span>
+                            ) : null}
                             <span className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 text-[#4A4945]">
                               {deal.buyer_alias}
                             </span>
@@ -2075,19 +2928,44 @@ export default function ProcurementPage() {
                               Evaluating end-to-end? Switch to the Seller Workbench to quote this masked buyer RFQ and unlock Escrow checkout.
                             </p>
                           </div>
-                          <InspectorTooltip
-                            title="Respond as Seller on /seller"
-                            description="Opens the Seller Hub live quote inbox so you can submit a binding INR price and lead time for this RFQ."
-                            meta="Two-Sided Loop · /seller"
-                          >
-                            <Link
-                              href="/seller"
-                              className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                          <div className="flex flex-wrap items-center gap-2">
+                            <InspectorTooltip
+                              title="Respond as Seller on /seller"
+                              description="Opens the Seller Hub live quote inbox so you can submit a binding INR price and lead time for this RFQ."
+                              meta="Two-Sided Loop · /seller"
                             >
-                              <Store size={14} strokeWidth={1.75} />
-                              <span>Respond as Seller on /seller →</span>
-                            </Link>
-                          </InspectorTooltip>
+                              <Link
+                                href="/seller"
+                                className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                              >
+                                <Store size={14} strokeWidth={1.75} />
+                                <span>Respond as Seller on /seller →</span>
+                              </Link>
+                            </InspectorTooltip>
+                            {canCancelPrePickup ? (
+                              <InspectorTooltip
+                                title="Cancel Open Masked RFQ"
+                                description="Safely closes this pre-quote Deal Room before Escrow Lock. No funds have been debited."
+                                meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/cancel`}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={cancellingDealId !== null}
+                                  onClick={() => void handleCancelDeal(deal)}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/30 bg-[#F5F3EE] px-3 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C]/40"
+                                >
+                                  {isCancelling ? (
+                                    <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
+                                  ) : (
+                                    <XCircle size={13} strokeWidth={1.75} aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {isCancelling ? "Cancelling…" : "Cancel RFQ"}
+                                  </span>
+                                </button>
+                              </InspectorTooltip>
+                            ) : null}
+                          </div>
                         </div>
                       ) : null}
 
@@ -2153,30 +3031,59 @@ export default function ProcurementPage() {
                             <p className="text-xs text-[#4A4945]">
                               Locking Escrow reveals the verified factory name and issues an NCR Gate Pass for Module 2 Dispatch.
                             </p>
-                            <InspectorTooltip
-                              title="Accept Binding Quote & Lock On-Platform Escrow"
-                              description={`Locks ₹${formatInr(deal.quoted_total_inr ?? 0)} plus ${escrowFeePct}% Escrow & Dispatch Guarantee (₹${formatInr(deal.platform_escrow_fee_inr ?? 0)}), automatically unlocking verified factory identity and NCR Gate Pass.`}
-                              meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/escrow`}
-                            >
-                              <motion.button
-                                type="button"
-                                whileTap={{ scale: 0.98 }}
-                                disabled={lockingDealId !== null}
-                                onClick={() => void handleLockEscrow(deal.deal_id)}
-                                className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
+                            <div className="flex flex-wrap items-center gap-2">
+                              {canCancelPrePickup ? (
+                                <InspectorTooltip
+                                  title="Decline Quote & Cancel Deal Room"
+                                  description="Closes this quoted Deal Room without locking Escrow funds. Your masked identity stays protected."
+                                  meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/cancel`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={cancellingDealId !== null}
+                                    onClick={() => void handleCancelDeal(deal)}
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/30 bg-[#F5F3EE] px-3 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C]/40"
+                                  >
+                                    {isCancelling ? (
+                                      <Loader2
+                                        size={13}
+                                        strokeWidth={1.75}
+                                        className="animate-spin"
+                                      />
+                                    ) : (
+                                      <XCircle size={13} strokeWidth={1.75} aria-hidden="true" />
+                                    )}
+                                    <span>
+                                      {isCancelling ? "Cancelling…" : "Cancel RFQ"}
+                                    </span>
+                                  </button>
+                                </InspectorTooltip>
+                              ) : null}
+                              <InspectorTooltip
+                                title="Accept Binding Quote & Lock On-Platform Escrow"
+                                description={`Locks ₹${formatInr(deal.quoted_total_inr ?? 0)} plus ${escrowFeePct}% Escrow & Dispatch Guarantee (₹${formatInr(deal.platform_escrow_fee_inr ?? 0)}), automatically unlocking verified factory identity and NCR Gate Pass.`}
+                                meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/escrow`}
                               >
-                                {isLocking ? (
-                                  <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
-                                ) : (
-                                  <ShieldCheck size={14} strokeWidth={1.75} />
-                                )}
-                                <span>
-                                  {isLocking
-                                    ? "Locking Escrow..."
-                                    : "Accept Quote & Lock On-Platform Escrow"}
-                                </span>
-                              </motion.button>
-                            </InspectorTooltip>
+                                <motion.button
+                                  type="button"
+                                  whileTap={{ scale: 0.98 }}
+                                  disabled={lockingDealId !== null}
+                                  onClick={() => void handleLockEscrow(deal.deal_id)}
+                                  className="mf-btn-accent inline-flex items-center gap-2 px-4 py-2.5 text-xs disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
+                                >
+                                  {isLocking ? (
+                                    <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
+                                  ) : (
+                                    <ShieldCheck size={14} strokeWidth={1.75} />
+                                  )}
+                                  <span>
+                                    {isLocking
+                                      ? "Locking Escrow..."
+                                      : "Accept Quote & Lock On-Platform Escrow"}
+                                  </span>
+                                </motion.button>
+                              </InspectorTooltip>
+                            </div>
                           </div>
                         </div>
                       ) : null}
@@ -2191,6 +3098,23 @@ export default function ProcurementPage() {
                             + ₹{formatInr(deal.platform_escrow_fee_inr ?? 0)} guarantee
                           </div>
                           <div className="flex flex-wrap items-center gap-2.5">
+                            {canViewCertificate ? (
+                              <InspectorTooltip
+                                title="Open Escrow Certificate & NCR Gate Pass"
+                                description={`View and print the official Escrow settlement certificate, 18% GST breakdown, and deterministic dispatch barcode for Gate Pass ${deal.gate_pass_code ?? "issued"}.`}
+                                meta={`Manifest · ${deal.escrow_ref ?? deal.deal_id}`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => openCertificateModal(deal.deal_id)}
+                                  className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                                >
+                                  <FileCheck2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Escrow Certificate &amp; Gate Pass</span>
+                                </button>
+                              </InspectorTooltip>
+                            ) : null}
+
                             <InspectorTooltip
                               title="Dispatch Verified Order in 3D NCR Sim"
                               description={`Hands off unlocked factory ${deal.supplier_real_name || deal.supplier_masked_name} (${deal.city} · ${deal.zone_id}) with Gate Pass ${deal.gate_pass_code ?? "issued"} directly to Module 2 Dispatch Simulator.`}
@@ -2235,6 +3159,30 @@ export default function ProcurementPage() {
                                 </span>
                               </motion.button>
                             </InspectorTooltip>
+
+                            {canCancelPrePickup ? (
+                              <InspectorTooltip
+                                title="Cancel Pre-Pickup & Refund Escrow"
+                                description={`Safely cancels ${deal.deal_id} prior to NCR fleet pickup and triggers an instant simulated Escrow refund for ${deal.escrow_ref ?? "locked funds"}.`}
+                                meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/cancel`}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={cancellingDealId !== null}
+                                  onClick={() => void handleCancelDeal(deal)}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/30 bg-[#F5F3EE] px-3 py-2 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C]/40"
+                                >
+                                  {isCancelling ? (
+                                    <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
+                                  ) : (
+                                    <XCircle size={13} strokeWidth={1.75} aria-hidden="true" />
+                                  )}
+                                  <span>
+                                    {isCancelling ? "Refunding…" : "Cancel & Refund Escrow"}
+                                  </span>
+                                </button>
+                              </InspectorTooltip>
+                            ) : null}
                           </div>
                         </div>
                       ) : null}
@@ -2249,20 +3197,54 @@ export default function ProcurementPage() {
                               {deal.supplier_real_name || deal.supplier_masked_name}.
                             </span>
                           </div>
-                          <InspectorTooltip
-                            title="Replay Corridor in 3D NCR Sim"
-                            description="Inspect the completed factory corridor in Module 2 3D NCR Dispatch Simulator."
-                            meta={`Route · /dispatch (${deal.zone_id})`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleDispatchDeal(deal)}
-                              className="mf-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                          <div className="flex flex-wrap items-center gap-2">
+                            {canViewCertificate ? (
+                              <InspectorTooltip
+                                title="Open Escrow Certificate & NCR Gate Pass"
+                                description={`Inspect or print the settled Escrow receipt, 18% GST tax summary, and Gate Pass ${deal.gate_pass_code ?? "record"} for ${deal.deal_id}.`}
+                                meta={`Settled Receipt · ${deal.escrow_ref ?? deal.deal_id}`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => openCertificateModal(deal.deal_id)}
+                                  className="mf-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                                >
+                                  <FileCheck2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Escrow Certificate &amp; Gate Pass</span>
+                                </button>
+                              </InspectorTooltip>
+                            ) : null}
+                            <InspectorTooltip
+                              title="Replay Corridor in 3D NCR Sim"
+                              description="Inspect the completed factory corridor in Module 2 3D NCR Dispatch Simulator."
+                              meta={`Route · /dispatch (${deal.zone_id})`}
                             >
-                              <Truck size={13} strokeWidth={1.75} />
-                              <span>Inspect Route in 3D NCR Sim →</span>
-                            </button>
-                          </InspectorTooltip>
+                              <button
+                                type="button"
+                                onClick={() => handleDispatchDeal(deal)}
+                                className="mf-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                              >
+                                <Truck size={13} strokeWidth={1.75} />
+                                <span>Inspect Route in 3D NCR Sim →</span>
+                              </button>
+                            </InspectorTooltip>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {deal.status === "cancelled" ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[#B91C1C]/30 bg-[#B91C1C]/[0.08] p-3.5 text-xs">
+                          <div className="flex items-center gap-2 font-medium text-[#B91C1C]">
+                            <XCircle size={15} strokeWidth={1.75} aria-hidden="true" />
+                            <span>
+                              {deal.escrow_ref
+                                ? `Cancelled pre-pickup · Simulated Escrow ${deal.escrow_ref} refunded in full to buyer.`
+                                : "RFQ Deal Room cancelled by buyer prior to Escrow Lock."}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10.5px] text-[#74716B]">
+                            Audit trail retained
+                          </span>
                         </div>
                       ) : null}
 
@@ -2280,7 +3262,9 @@ export default function ProcurementPage() {
 
                         {deal.messages.length === 0 ? (
                           <p className="py-2 text-xs text-[#74716B]">
-                            No messages yet. Ask about batch certificates, GST invoicing, or test the redaction shield below.
+                            {isDealClosed
+                              ? "No messages recorded in this closed deal room."
+                              : "No messages yet. Ask about batch certificates, GST invoicing, or test the redaction shield below."}
                           </p>
                         ) : (
                           <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
@@ -2360,77 +3344,84 @@ export default function ProcurementPage() {
                           </div>
                         ) : null}
 
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            void handleSendDealMessage(deal.deal_id);
-                          }}
-                          className="flex flex-wrap items-center gap-2 pt-1"
-                        >
-                          <label htmlFor={`deal-msg-${deal.deal_id}`} className="sr-only">
-                            Message supplier in deal room {deal.deal_id}
-                          </label>
-                          <input
-                            id={`deal-msg-${deal.deal_id}`}
-                            type="text"
-                            maxLength={800}
-                            value={draft}
-                            onChange={(e) =>
-                              setMessageDrafts((prev) => ({
-                                ...prev,
-                                [deal.deal_id]: e.target.value,
-                              }))
-                            }
-                            placeholder="Ask about COA sheet, pallet packaging, or GST billing..."
-                            className="mf-input min-w-[220px] flex-1 px-3 py-2 text-xs"
-                          />
-                          <InspectorTooltip
-                            title="Send Guarded Buyer Message"
-                            description="Posts your message into the on-platform negotiation thread after running server-side PII and off-platform contact redaction."
-                            meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/messages`}
+                        {isDealClosed ? (
+                          <div className="flex items-center gap-2 border-t border-[#CFCAC0] pt-2.5 text-xs text-[#74716B]">
+                            <Lock size={13} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Deal room closed — messaging disabled.</span>
+                          </div>
+                        ) : (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              void handleSendDealMessage(deal.deal_id);
+                            }}
+                            className="flex flex-wrap items-center gap-2 pt-1"
                           >
-                            <button
-                              type="submit"
-                              disabled={isSendingMsg || !draft.trim()}
-                              className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
-                            >
-                              {isSendingMsg ? (
-                                <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
-                              ) : (
-                                <Send size={13} strokeWidth={1.75} />
-                              )}
-                              <span>Send</span>
-                            </button>
-                          </InspectorTooltip>
-
-                          <InspectorTooltip
-                            title="Test Leakage Shield"
-                            description={`Sends "${LEAKAGE_TEST_MESSAGE}" to verify live server-side redaction of phone numbers and WhatsApp cash-discount solicitation.`}
-                            meta="Live Anti-Leakage Proof"
-                          >
-                            <button
-                              type="button"
-                              disabled={isTestingShield || isSendingMsg}
-                              onClick={() =>
-                                void handleSendDealMessage(
-                                  deal.deal_id,
-                                  LEAKAGE_TEST_MESSAGE,
-                                  true
-                                )
+                            <label htmlFor={`deal-msg-${deal.deal_id}`} className="sr-only">
+                              Message supplier in deal room {deal.deal_id}
+                            </label>
+                            <input
+                              id={`deal-msg-${deal.deal_id}`}
+                              type="text"
+                              maxLength={800}
+                              value={draft}
+                              onChange={(e) =>
+                                setMessageDrafts((prev) => ({
+                                  ...prev,
+                                  [deal.deal_id]: e.target.value,
+                                }))
                               }
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/45 bg-[#E0441A]/10 px-3 py-2 font-mono text-[11px] font-semibold text-[#E0441A] transition-colors hover:bg-[#E0441A] hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
+                              placeholder="Ask about COA sheet, pallet packaging, or GST billing..."
+                              className="mf-input min-w-[220px] flex-1 px-3 py-2 text-xs"
+                            />
+                            <InspectorTooltip
+                              title="Send Guarded Buyer Message"
+                              description="Posts your message into the on-platform negotiation thread after running server-side PII and off-platform contact redaction."
+                              meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/messages`}
                             >
-                              {isTestingShield ? (
-                                <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
-                              ) : (
-                                <ShieldAlert size={13} strokeWidth={1.75} />
-                              )}
-                              <span>
-                                {isTestingShield ? "Redacting..." : "Test Leakage Shield"}
-                              </span>
-                            </button>
-                          </InspectorTooltip>
-                        </form>
+                              <button
+                                type="submit"
+                                disabled={isSendingMsg || !draft.trim()}
+                                className="mf-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                              >
+                                {isSendingMsg ? (
+                                  <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
+                                ) : (
+                                  <Send size={13} strokeWidth={1.75} />
+                                )}
+                                <span>Send</span>
+                              </button>
+                            </InspectorTooltip>
+
+                            <InspectorTooltip
+                              title="Test Leakage Shield"
+                              description={`Sends "${LEAKAGE_TEST_MESSAGE}" to verify live server-side redaction of phone numbers and WhatsApp cash-discount solicitation.`}
+                              meta="Live Anti-Leakage Proof"
+                            >
+                              <button
+                                type="button"
+                                disabled={isTestingShield || isSendingMsg}
+                                onClick={() =>
+                                  void handleSendDealMessage(
+                                    deal.deal_id,
+                                    LEAKAGE_TEST_MESSAGE,
+                                    true
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#E0441A]/45 bg-[#E0441A]/10 px-3 py-2 font-mono text-[11px] font-semibold text-[#E0441A] transition-colors hover:bg-[#E0441A] hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50"
+                              >
+                                {isTestingShield ? (
+                                  <Loader2 size={13} strokeWidth={1.75} className="animate-spin" />
+                                ) : (
+                                  <ShieldAlert size={13} strokeWidth={1.75} />
+                                )}
+                                <span>
+                                  {isTestingShield ? "Redacting..." : "Test Leakage Shield"}
+                                </span>
+                              </button>
+                            </InspectorTooltip>
+                          </form>
+                        )}
                       </div>
                     </article>
                   );
@@ -2440,6 +3431,395 @@ export default function ProcurementPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+      </div>
+
+      {/* Printable / Copyable Verified Escrow Certificate & NCR Gate-Pass Modal */}
+      <AnimatePresence>
+        {certificateDeal
+          ? (() => {
+              const subtotal =
+                certificateDeal.quoted_total_inr ??
+                Math.round(
+                  (certificateDeal.quoted_unit_price ?? certificateDeal.list_unit_price) *
+                    certificateDeal.quantity *
+                    100
+                ) / 100;
+              const estimatedGst = Math.round(subtotal * 0.18 * 100) / 100;
+              const escrowFee =
+                certificateDeal.platform_escrow_fee_inr ??
+                Math.round(subtotal * escrowFeeRate * 100) / 100;
+              const totalProtectedSettlement =
+                Math.round((subtotal + estimatedGst + escrowFee) * 100) / 100;
+              const gatePassCode = certificateDeal.gate_pass_code ?? `NCR-GP-${certificateDeal.zone_id}`;
+              const barcode = buildGatePassBarcode(gatePassCode);
+              const certStatus = dealStatusMeta(certificateDeal.status);
+
+              return (
+                <motion.div
+                  key="escrow-certificate-modal"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={() => {
+                    setCertificateDealId(null);
+                    setCopiedGatePass(false);
+                  }}
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/65 p-4 backdrop-blur-[2px] print:static print:inset-auto print:block print:bg-white print:p-0 print:backdrop-blur-none"
+                >
+                  <motion.div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="escrow-certificate-title"
+                    initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.985 }}
+                    transition={{ duration: 0.22, ease: EASE_OUT }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="max-h-[90vh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-[6px] border border-[#141413] bg-[#F5F3EE] text-[#141413] shadow-[0_24px_60px_-24px_rgba(20,20,19,0.65)] print:max-h-none print:max-w-none print:overflow-visible print:border-[#141413] print:shadow-none"
+                  >
+                    {/* Official Matte Carbon Masthead */}
+                    <div className="border-b-2 border-[#E0441A] bg-[#141413] px-5 py-4 text-[#F5F3EE] sm:px-6 print:border-b print:border-[#141413] print:bg-white print:text-[#141413] [print-color-adjust:exact]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tracking-[0.06em] text-[#CFCAC0] print:text-[#4A4945]">
+                            <span className="inline-flex items-center gap-1 rounded-[3px] bg-[#E0441A] px-1.5 py-0.5 font-semibold text-white print:border print:border-[#E0441A] print:bg-white print:text-[#E0441A]">
+                              VERIFIED MANIFEST
+                            </span>
+                            <span>DELHI NCR INDUSTRIAL ESCROW &amp; FLEET DISPATCH</span>
+                          </div>
+                          <h2
+                            id="escrow-certificate-title"
+                            className="font-display text-base font-bold tracking-tight text-[#F5F3EE] sm:text-lg print:text-[#141413]"
+                          >
+                            MARKETFLOW VERIFIED ESCROW CERTIFICATE &amp; NCR DISPATCH GATE PASS
+                          </h2>
+                          <div className="font-mono text-[11px] text-[#A9A396] print:text-[#4A4945]">
+                            Issued{" "}
+                            {formatCertificateTimestamp(
+                              certificateDeal.escrow_locked_at ?? certificateDeal.updated_at
+                            )}
+                          </div>
+                        </div>
+
+                        <InspectorTooltip
+                          title="Close Certificate Modal"
+                          description="Dismisses the Escrow Certificate & NCR Gate-Pass manifest (Esc)."
+                          meta="Keyboard · Esc"
+                        >
+                          <button
+                            ref={certificateCloseBtnRef}
+                            type="button"
+                            onClick={() => {
+                              setCertificateDealId(null);
+                              setCopiedGatePass(false);
+                            }}
+                            aria-label="Close Escrow Certificate and Gate Pass modal"
+                            className="rounded-[4px] border border-[#2B2B28] bg-[#1E1E1C] p-1.5 text-[#CFCAC0] transition-colors hover:border-[#E0441A] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A] print:hidden"
+                          >
+                            <X size={15} strokeWidth={1.75} />
+                          </button>
+                        </InspectorTooltip>
+                      </div>
+                    </div>
+
+                    <div className="space-y-5 p-5 sm:p-6">
+                      {/* Official Identifiers + Deterministic SVG Barcode */}
+                      <div className="grid gap-4 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-4 sm:grid-cols-12 sm:items-center">
+                        <div className="grid grid-cols-1 gap-3 sm:col-span-7 sm:grid-cols-2">
+                          <div>
+                            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#74716B]">
+                              Deal ID
+                            </div>
+                            <div className="mt-0.5 font-mono text-xs font-semibold text-[#141413]">
+                              {certificateDeal.deal_id}
+                            </div>
+                            {certificateDeal.rfq_group_id ? (
+                              <div className="mt-0.5 font-mono text-[10px] text-[#E0441A]">
+                                Group {certificateDeal.rfq_group_id}
+                              </div>
+                            ) : null}
+                          </div>
+                          <div>
+                            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#74716B]">
+                              Escrow Reference
+                            </div>
+                            <div className="mt-0.5 font-mono text-xs font-semibold text-[#166534]">
+                              {certificateDeal.escrow_ref ?? "MF-ESC-LOCKED"}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#74716B]">
+                              NCR Gate Pass Code
+                            </div>
+                            <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#141413]">
+                              <KeyRound
+                                size={12}
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                                className="text-[#E0441A]"
+                              />
+                              <span>{gatePassCode}</span>
+                            </div>
+                          </div>
+                          <div>
+                            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#74716B]">
+                              Settlement State
+                            </div>
+                            <div className="mt-1">
+                              <span
+                                className={`inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${certStatus.className}`}
+                              >
+                                {certStatus.label}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] p-3 text-center sm:col-span-5">
+                          <svg
+                            role="img"
+                            aria-label={`Deterministic NCR dispatch gate-pass barcode for ${gatePassCode}`}
+                            viewBox={`0 0 ${barcode.totalWidth} 52`}
+                            className="mx-auto h-12 w-full max-w-[230px]"
+                            preserveAspectRatio="none"
+                          >
+                            <rect
+                              x={0}
+                              y={0}
+                              width={barcode.totalWidth}
+                              height={52}
+                              fill="#F5F3EE"
+                            />
+                            {barcode.bars.map((bar, idx) => (
+                              <rect
+                                key={`${bar.x}-${idx}`}
+                                x={bar.x}
+                                y={3}
+                                width={bar.width}
+                                height={bar.tall ? 46 : 39}
+                                fill="#141413"
+                              />
+                            ))}
+                          </svg>
+                          <div className="mt-1.5 font-mono text-[10.5px] font-semibold tracking-[0.14em] text-[#141413] tabular-nums">
+                            {gatePassCode}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Counterparty & Consignment Specification Grid */}
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-[4px] border border-[#166534]/30 bg-[#166534]/[0.06] p-3.5">
+                          <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[#166534]">
+                            <span>Unlocked Verified Factory</span>
+                            <LockOpen size={12} strokeWidth={1.75} aria-hidden="true" />
+                          </div>
+                          <div className="mt-1.5 font-display text-sm font-bold text-[#141413]">
+                            {certificateDeal.supplier_real_name ??
+                              certificateDeal.supplier_masked_name}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[10.5px] text-[#4A4945]">
+                            Pre-Escrow Handle: {certificateDeal.supplier_masked_name}
+                          </div>
+                        </div>
+
+                        <div className="rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] p-3.5">
+                          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#74716B]">
+                            Buyer Alias &amp; NCR Dispatch Hub
+                          </div>
+                          <div className="mt-1.5 font-mono text-sm font-semibold text-[#141413]">
+                            {certificateDeal.buyer_alias}
+                          </div>
+                          <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-[#4A4945]">
+                            <MapPin
+                              size={11}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                              className="text-[#E0441A]"
+                            />
+                            <span>
+                              {certificateDeal.city} · {certificateDeal.zone_id}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE] p-3.5 sm:col-span-2">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <div>
+                              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#74716B]">
+                                Consignment Product, Quantity &amp; Specifications
+                              </div>
+                              <div className="mt-1 font-display text-sm font-bold text-[#141413]">
+                                {certificateDeal.quantity.toLocaleString("en-IN")}{" "}
+                                {certificateDeal.unit} · {certificateDeal.product_name}
+                              </div>
+                            </div>
+                            <div className="font-mono text-xs font-semibold tabular-nums text-[#4A4945]">
+                              Rate ₹
+                              {formatInr(
+                                certificateDeal.quoted_unit_price ?? certificateDeal.list_unit_price
+                              )}
+                              /{certificateDeal.unit}
+                            </div>
+                          </div>
+                          {certificateDeal.specs.length > 0 ? (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {certificateDeal.specs.map((spec) => (
+                                <span
+                                  key={spec}
+                                  className="rounded-[3px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 font-mono text-[10.5px] text-[#4A4945]"
+                                >
+                                  {spec}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {/* Financial & Tax Breakdown (Tabular-Nums) */}
+                      <div className="rounded-[4px] border border-[#CFCAC0] bg-[#F5F3EE]">
+                        <div className="border-b border-[#CFCAC0] bg-[#EBE8E1] px-4 py-2.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#4A4945]">
+                          Financial &amp; Tax Breakdown (INR · Tabular Settlement Ledger)
+                        </div>
+                        <div className="divide-y divide-[#CFCAC0]/70 px-4 text-xs">
+                          <div className="flex items-center justify-between gap-4 py-2.5">
+                            <span className="text-[#4A4945]">
+                              Order Subtotal ({certificateDeal.quantity.toLocaleString("en-IN")}{" "}
+                              {certificateDeal.unit} × ₹
+                              {formatInr(
+                                certificateDeal.quoted_unit_price ?? certificateDeal.list_unit_price
+                              )}
+                              )
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums text-[#141413]">
+                              ₹{formatInr(subtotal)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 py-2.5">
+                            <span className="text-[#4A4945]">
+                              Estimated GST (18% Industrial Goods Supply)
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums text-[#141413]">
+                              ₹{formatInr(estimatedGst)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 py-2.5">
+                            <span className="text-[#4A4945]">
+                              {escrowFeePct}% MarketFlow Escrow &amp; Verified Dispatch Guarantee
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums text-[#E0441A]">
+                              ₹{formatInr(escrowFee)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 py-3">
+                            <span className="font-display text-sm font-bold text-[#141413]">
+                              Total Protected Settlement
+                            </span>
+                            <span className="font-mono text-base font-bold tabular-nums text-[#166534]">
+                              ₹{formatInr(totalProtectedSettlement)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Anti-Leakage Compliance Stamp */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border-2 border-dashed border-[#166534]/50 bg-[#166534]/[0.06] px-4 py-3">
+                        <div className="flex items-start gap-2.5">
+                          <ShieldCheck
+                            size={17}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                            className="mt-0.5 shrink-0 text-[#166534]"
+                          />
+                          <div>
+                            <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#166534]">
+                              Anti-Leakage Compliance Verified
+                            </div>
+                            <p className="mt-0.5 text-xs text-[#4A4945]">
+                              <span className="font-mono font-semibold tabular-nums text-[#141413]">
+                                {certificateDeal.leakage_blocked_count}
+                              </span>{" "}
+                              off-platform contact{" "}
+                              {certificateDeal.leakage_blocked_count === 1 ? "attempt" : "attempts"}{" "}
+                              blocked pre-Escrow · Verified factory identity released strictly after Escrow Lock.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="rounded-[3px] border border-[#166534] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-[#166534]">
+                          AUDIT SEALED
+                        </span>
+                      </div>
+
+                      {/* Modal Action Footer */}
+                      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#CFCAC0] pt-4 print:hidden">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <InspectorTooltip
+                            title="Print or Save Manifest as PDF"
+                            description="Opens your browser print dialog formatted specifically for this Verified Escrow Certificate & NCR Gate-Pass sheet."
+                            meta="window.print() · PDF Ready"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                              className="mf-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                            >
+                              <Printer size={14} strokeWidth={1.75} aria-hidden="true" />
+                              <span>Print / Save PDF</span>
+                            </button>
+                          </InspectorTooltip>
+
+                          <InspectorTooltip
+                            title="Copy Gate Pass & Escrow Summary"
+                            description="Copies the Gate Pass code, Escrow reference, verified factory name, NCR hub, and protected settlement ledger to your clipboard."
+                            meta="Clipboard · Dispatch Slip"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyGatePass(certificateDeal)}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 ${
+                                copiedGatePass
+                                  ? "border-[#166534] bg-[#166534] text-[#F5F3EE] focus-visible:ring-[#166534]/50"
+                                  : "mf-btn-accent focus-visible:ring-[#E0441A]/50"
+                              }`}
+                            >
+                              {copiedGatePass ? (
+                                <Check size={14} strokeWidth={2} aria-hidden="true" />
+                              ) : (
+                                <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+                              )}
+                              <span aria-live="polite">
+                                {copiedGatePass ? "Gate Pass Copied" : "Copy Gate Pass"}
+                              </span>
+                            </button>
+                          </InspectorTooltip>
+                        </div>
+
+                        <InspectorTooltip
+                          title="Close Manifest"
+                          description="Returns to the Buyer Deal Rooms workspace."
+                          meta="Keyboard · Esc"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCertificateDealId(null);
+                              setCopiedGatePass(false);
+                            }}
+                            className="mf-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                          >
+                            <span>Close</span>
+                          </button>
+                        </InspectorTooltip>
+                      </div>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              );
+            })()
+          : null}
+      </AnimatePresence>
+    </>
   );
 }

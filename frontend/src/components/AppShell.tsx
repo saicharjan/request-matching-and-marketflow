@@ -1,10 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Info, Lock, LockOpen, ShieldCheck } from "lucide-react";
+import { Info, Lock, LockOpen, ShieldCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConnectedJourneyBar } from "@/components/ConnectedJourneyBar";
 import {
   HoverGuideProvider,
@@ -15,6 +15,7 @@ import { ScrollProgressBar } from "@/components/MotionPrimitives";
 import { isAdminAuthenticated } from "@/lib/admin";
 import { getStoredUser, type AuthUser } from "@/lib/auth";
 import { resetScrollForRoute, startScroll } from "@/lib/scroll-engine";
+import { getStoredSeller, type SellerProfile } from "@/lib/seller-auth";
 import { trackEvent } from "@/lib/telemetry";
 
 const NAV_ITEMS = [
@@ -28,7 +29,7 @@ const NAV_ITEMS = [
   },
   {
     href: "/procurement",
-    label: "B2B RFQ Match",
+    label: "Buyer RFQ",
     tipTitle: "Module 1 · B2B Buyer & Supplier Intelligence",
     tipDesc:
       "Test English, Hindi & Hinglish industrial RFQs with multi-turn clarification, hard MOQ/NCR eligibility gates, and 7 tunable ranking weights.",
@@ -44,7 +45,7 @@ const NAV_ITEMS = [
   },
   {
     href: "/dispatch",
-    label: "NCR Dispatch",
+    label: "Dispatch",
     tipTitle: "Module 2 · Real-Time 3D NCR Dispatch Simulator",
     tipDesc:
       "Run 60-minute discrete-event fleet simulations across 6 Delhi NCR hubs comparing Greedy Nearest vs. 8-second Kuhn-Munkres batching.",
@@ -70,8 +71,10 @@ const NAV_ITEMS = [
 
 function ShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const headerRef = useRef<HTMLElement | null>(null);
   const { enabled: guideOn, toggle: toggleGuide } = useHoverGuide();
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [seller, setSeller] = useState<SellerProfile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [istClock, setIstClock] = useState("");
 
@@ -81,13 +84,17 @@ function ShellInner({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const syncAuth = () => setUser(getStoredUser());
+    const syncSeller = () => setSeller(getStoredSeller());
     const syncAdmin = () => setIsAdmin(isAdminAuthenticated());
     syncAuth();
+    syncSeller();
     syncAdmin();
     window.addEventListener("marketflow-auth-changed", syncAuth);
+    window.addEventListener("marketflow-seller-changed", syncSeller);
     window.addEventListener("marketflow-admin-changed", syncAdmin);
     return () => {
       window.removeEventListener("marketflow-auth-changed", syncAuth);
+      window.removeEventListener("marketflow-seller-changed", syncSeller);
       window.removeEventListener("marketflow-admin-changed", syncAdmin);
     };
   }, []);
@@ -108,6 +115,21 @@ function ShellInner({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty("--mf-header-h", `${h}px`);
+      }
+    };
+    syncHeight();
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
     resetScrollForRoute();
     trackEvent("page_view", pathname);
   }, [pathname]);
@@ -116,11 +138,16 @@ function ShellInner({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#EBE8E1] text-[#141413]">
-      <ScrollProgressBar />
+      <div className="print:hidden">
+        <ScrollProgressBar />
+      </div>
 
-      <header className="sticky top-0 z-40 border-b border-[#CFCAC0] bg-[#EBE8E1]/94 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 sm:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-7">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 border-b border-[#CFCAC0] bg-[#EBE8E1]/94 backdrop-blur-md print:hidden"
+      >
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-x-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3 lg:gap-5">
             <InspectorTooltip
               title="MarketFlow NCR Home"
               description="Return to the flagship overview featuring the 3D Delhi NCR maquette, draggable solver, and live satellite corridor map."
@@ -143,11 +170,11 @@ function ShellInner({ children }: { children: ReactNode }) {
                     <path d="M6 4H10M4 6V10M6 12L12 6" stroke="currentColor" strokeWidth="1.4" />
                   </svg>
                 </span>
-                <div className="flex items-baseline gap-2.5">
+                <div className="flex items-baseline gap-2">
                   <span className="font-display text-[17px] font-bold tracking-[-0.03em] text-[#141413]">
                     MARKETFLOW
                   </span>
-                  <span className="hidden lg:inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#74716B]">
+                  <span className="hidden xl:inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#74716B]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#166534]" />
                     NCR {istClock ? `· ${istClock}` : ""}
                   </span>
@@ -155,7 +182,7 @@ function ShellInner({ children }: { children: ReactNode }) {
               </Link>
             </InspectorTooltip>
 
-            <nav className="hidden min-w-0 items-center gap-1 overflow-x-auto md:flex">
+            <nav className="hidden items-center gap-0.5 md:flex">
               {NAV_ITEMS.map((item) => {
                 const active =
                   item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -169,7 +196,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                   >
                     <Link
                       href={item.href}
-                      className={`relative whitespace-nowrap px-3.5 py-3.5 text-[13px] font-medium transition-colors ${
+                      className={`relative whitespace-nowrap px-2.5 py-3.5 text-[13px] font-medium transition-colors lg:px-3 ${
                         active ? "text-[#141413]" : "text-[#74716B] hover:text-[#141413]"
                       }`}
                     >
@@ -178,7 +205,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                         <motion.span
                           layoutId="mf-nav-indicator"
                           transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                          className="absolute inset-x-2.5 bottom-0 h-[2px] bg-[#E0441A]"
+                          className="absolute inset-x-2 bottom-0 h-[2px] bg-[#E0441A]"
                         />
                       ) : null}
                     </Link>
@@ -188,20 +215,51 @@ function ShellInner({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 py-2">
+          <div className="flex shrink-0 items-center gap-1.5 py-2 sm:gap-2">
             <button
               type="button"
               onClick={toggleGuide}
               title="Toggle hover explanations on buttons and controls"
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[10.5px] font-medium transition ${
+              className={`hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 font-mono text-[10.5px] font-medium transition ${
                 guideOn
                   ? "border-[#E0441A]/45 bg-[#E0441A]/10 text-[#E0441A]"
                   : "border-[#CFCAC0] bg-[#F5F3EE] text-[#74716B] hover:text-[#141413]"
               }`}
             >
               <Info className="size-3" />
-              <span>{guideOn ? "Hover Guide: ON" : "Hover Guide: OFF"}</span>
+              <span>{guideOn ? "Guide: ON" : "Guide: OFF"}</span>
             </button>
+
+            <InspectorTooltip
+              title={seller ? `Signed in Seller: ${seller.factory_name}` : "Seller Factory Login (PBKDF2 + GSTIN)"}
+              description={
+                seller
+                  ? `Authenticated Delhi NCR factory session (${seller.gstin}). Open Seller Hub to quote incoming RFQs or manage live SKUs.`
+                  : "Sign in or register as a verified Delhi NCR factory to list live stock and send binding on-platform quotes."
+              }
+              meta="Bearer Seller RBAC · /seller"
+              preferredSide="bottom"
+            >
+              <Link
+                href="/seller"
+                className={`hidden md:inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 font-mono text-[11px] font-medium transition ${
+                  pathname.startsWith("/seller")
+                    ? "border-[#E0441A] bg-[#E0441A] text-white"
+                    : seller
+                    ? "border-[#166534]/45 bg-[#166534]/10 text-[#166534] hover:bg-[#166534]/15"
+                    : "border-[#A9A396] bg-[#F5F3EE] text-[#4A4945] hover:border-[#141413] hover:text-[#141413]"
+                }`}
+              >
+                <Store className="size-3.5 shrink-0" />
+                <span className="max-w-[96px] truncate">
+                  {seller
+                    ? seller.is_demo_account
+                      ? "NCR Seller"
+                      : seller.factory_name.split(" ")[0]
+                    : "Seller Login"}
+                </span>
+              </Link>
+            </InspectorTooltip>
 
             <InspectorTooltip
               title="Owner Admin Console (RBAC)"
@@ -273,7 +331,9 @@ function ShellInner({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
-      <ConnectedJourneyBar />
+      <div className="print:hidden">
+        <ConnectedJourneyBar />
+      </div>
 
       <main
         className={
@@ -282,11 +342,22 @@ function ShellInner({ children }: { children: ReactNode }) {
             : "mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 sm:px-8"
         }
       >
-        {children}
+        {isLanding ? (
+          children
+        ) : (
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {children}
+          </motion.div>
+        )}
       </main>
 
       {!isLanding ? (
-        <footer className="border-t border-[#CFCAC0] bg-[#E2DED5] py-5 text-xs text-[#4A4945]">
+        <footer className="border-t border-[#CFCAC0] bg-[#E2DED5] py-5 text-xs text-[#4A4945] print:hidden">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 sm:px-8">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-display font-bold text-[#141413]">MARKETFLOW NCR</span>

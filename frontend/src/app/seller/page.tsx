@@ -6,16 +6,21 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
+  BadgeCheck,
   Building2,
   Check,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
   FileCheck2,
   Filter,
   Inbox,
+  KeyRound,
   Layers,
   Loader2,
   Lock,
+  LogOut,
   MapPin,
   Package,
   Plus,
@@ -24,13 +29,29 @@ import {
   ShieldAlert,
   ShieldCheck,
   Truck,
+  UserPlus,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { InspectorTooltip } from "@/components/InspectorTooltip";
 import { apiFetch } from "@/lib/api";
-import { getStoredUser } from "@/lib/auth";
+import {
+  clearSellerSession,
+  getStoredSeller,
+  loginSeller,
+  recordLocalOwnedSku,
+  registerSeller,
+  sellerFetch,
+  type SellerProfile,
+} from "@/lib/seller-auth";
 import type {
   DealMessage,
   MarketplaceDeal,
@@ -49,7 +70,7 @@ type ProductSlug =
   | "ss304-sheet"
   | "aluminum-sheet"
   | "cotton-fabric";
-type UnitOption = "kg" | "pieces" | "sheets" | "meters";
+type UnitOption = "kg" | "piece" | "sheet" | "meter";
 type DealStatusFilter = "all" | "action_needed" | "quoted" | "escrow_pipeline";
 type CatalogFilter = "all" | "live" | "ready";
 
@@ -110,6 +131,62 @@ type LeakageAlertState = {
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const REDACTED_MARKER = "[REDACTED · ON-PLATFORM GUARD]";
 const LEAKAGE_DEMO_SAMPLE = "Stock ready! WhatsApp me at 9876543210";
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+let cachedSellerKey: string | null | undefined;
+let cachedSellerSnapshot: SellerProfile | null = null;
+
+function subscribeSeller(onStoreChange: () => void) {
+  window.addEventListener("marketflow-seller-changed", onStoreChange);
+  return () => window.removeEventListener("marketflow-seller-changed", onStoreChange);
+}
+
+function getSellerSnapshot(): SellerProfile | null {
+  const current = getStoredSeller();
+  const key = current ? JSON.stringify(current) : null;
+  if (key !== cachedSellerKey) {
+    cachedSellerKey = key;
+    cachedSellerSnapshot = current;
+  }
+  return cachedSellerSnapshot;
+}
+
+function getSellerServerSnapshot(): SellerProfile | null {
+  return null;
+}
+
+const SELLER_GATE_CAPABILITIES = [
+  {
+    icon: Package,
+    title: "Publish Live NCR SKUs",
+    detail:
+      "Push factory stock directly into Module 1 Buyer RFQ matching with 1-click Ready, Limited, MTO, or Paused controls.",
+  },
+  {
+    icon: Inbox,
+    title: "Quote Masked Buyer RFQs",
+    detail:
+      "Respond to double-blind inquiries and multi-factory reverse-auction broadcasts with binding INR quotes.",
+  },
+  {
+    icon: Lock,
+    title: "Escrow Payment Guarantee",
+    detail:
+      "Lock 1.5% Escrow protection (MF-ESC-*) and verified NCR Gate Passes (NCR-GP-*) prior to corridor pickup.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "Observed Response & Fulfilment Score",
+    detail:
+      "Quote latency and confirmed deliveries update independent telemetry channels that compound future shortlist rank.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "PBKDF2 + HMAC-SHA256 Security & 5-Attempt Brute-Force Shield",
+    detail:
+      "120,000-iteration salted hashes, 12-hour signed Bearer tokens, and automatic IP lockout after 5 failed logins.",
+  },
+] as const;
 
 const PRODUCT_CATEGORIES: {
   slug: ProductSlug;
@@ -141,7 +218,7 @@ const PRODUCT_CATEGORIES: {
   {
     slug: "corrugated-boxes",
     label: "Corrugated Boxes",
-    defaultUnit: "pieces",
+    defaultUnit: "piece",
     defaultPrice: "39",
     defaultMoq: "500",
     defaultCapacity: "15000",
@@ -150,7 +227,7 @@ const PRODUCT_CATEGORIES: {
   {
     slug: "ss304-sheet",
     label: "SS304 Sheet",
-    defaultUnit: "sheets",
+    defaultUnit: "sheet",
     defaultPrice: "2650",
     defaultMoq: "20",
     defaultCapacity: "450",
@@ -159,7 +236,7 @@ const PRODUCT_CATEGORIES: {
   {
     slug: "aluminum-sheet",
     label: "Aluminum Sheet",
-    defaultUnit: "sheets",
+    defaultUnit: "sheet",
     defaultPrice: "1840",
     defaultMoq: "25",
     defaultCapacity: "500",
@@ -168,7 +245,7 @@ const PRODUCT_CATEGORIES: {
   {
     slug: "cotton-fabric",
     label: "Cotton Fabric",
-    defaultUnit: "meters",
+    defaultUnit: "kg",
     defaultPrice: "165",
     defaultMoq: "300",
     defaultCapacity: "10000",
@@ -205,7 +282,7 @@ const NCR_HUBS = [
   "Delhi",
 ] as const;
 
-const UNIT_OPTIONS: UnitOption[] = ["kg", "pieces", "sheets", "meters"];
+const UNIT_OPTIONS: UnitOption[] = ["kg", "piece", "sheet", "meter"];
 
 const AVAILABILITY_META: Record<
   AvailabilityStatus,
@@ -412,15 +489,39 @@ function renderMessageWithRedactions(text: string) {
 export default function SellerPortalPage() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
+  const seller = useSyncExternalStore(
+    subscribeSeller,
+    getSellerSnapshot,
+    getSellerServerSnapshot
+  );
+  const sellerId = seller?.seller_id ?? null;
+
+  // Unauthenticated Seller Gate state
+  const [authTab, setAuthTab] = useState<"signin" | "register">("signin");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [regFactoryName, setRegFactoryName] = useState("");
+  const [regGstin, setRegGstin] = useState("");
+  const [regHubCity, setRegHubCity] = useState<string>("Okhla");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [authBusy, setAuthBusy] = useState<"demo" | "signin" | "register" | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [publicSummary, setPublicSummary] = useState<MarketplaceSummary | null>(null);
+  const [publicSummaryLoaded, setPublicSummaryLoaded] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabId>("inbox");
   const [listings, setListings] = useState<SellerListing[]>([]);
   const [deals, setDeals] = useState<MarketplaceDeal[]>([]);
   const [summary, setSummary] = useState<MarketplaceSummary | null>(null);
 
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [loadedForSellerId, setLoadedForSellerId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
+
+  const initialLoading = Boolean(sellerId && loadedForSellerId !== sellerId);
 
   // Tab 1: Inbox filters & per-deal states
   const [supplierFilter, setSupplierFilter] = useState<string>("");
@@ -432,8 +533,51 @@ export default function SellerPortalPage() {
   const [leakageAlerts, setLeakageAlerts] = useState<Record<string, LeakageAlertState>>({});
   const [dealSuccessNote, setDealSuccessNote] = useState<Record<string, string>>({});
 
-  // Tab 2: Publish SKU form & catalog control
-  const [factoryName, setFactoryName] = useState("Okhla Precision Polymers Pvt Ltd");
+  // Tab 2: Publish SKU form & catalog control (auto pre-filled for custom registered sellers)
+  const defaultFactoryName =
+    seller && !seller.is_demo_account
+      ? seller.factory_name
+      : "Okhla Precision Polymers Pvt Ltd";
+  const defaultPrimaryHub =
+    (seller &&
+      NCR_HUBS.find(
+        (hub) => hub.toLowerCase() === seller.hub_city.trim().toLowerCase()
+      )) ||
+    "Okhla";
+  const defaultServiceableHubs = useMemo(() => {
+    const base =
+      defaultPrimaryHub === "Okhla"
+        ? ["Okhla", "Noida", "Delhi", "Faridabad"]
+        : [defaultPrimaryHub, "Delhi", "Noida", "Okhla"];
+    return Array.from(new Set(base));
+  }, [defaultPrimaryHub]);
+
+  const [factoryNameDraft, setFactoryNameDraft] = useState<{
+    sellerId: string;
+    value: string;
+  } | null>(null);
+  const [primaryHubDraft, setPrimaryHubDraft] = useState<{
+    sellerId: string;
+    value: string;
+  } | null>(null);
+  const [serviceableHubsDraft, setServiceableHubsDraft] = useState<{
+    sellerId: string;
+    value: string[];
+  } | null>(null);
+
+  const factoryName =
+    factoryNameDraft && factoryNameDraft.sellerId === sellerId
+      ? factoryNameDraft.value
+      : defaultFactoryName;
+  const primaryHub =
+    primaryHubDraft && primaryHubDraft.sellerId === sellerId
+      ? primaryHubDraft.value
+      : defaultPrimaryHub;
+  const serviceableHubs =
+    serviceableHubsDraft && serviceableHubsDraft.sellerId === sellerId
+      ? serviceableHubsDraft.value
+      : defaultServiceableHubs;
+
   const [productSlug, setProductSlug] = useState<ProductSlug>("pp-granules");
   const [unit, setUnit] = useState<UnitOption>("kg");
   const [selectedSpecs, setSelectedSpecs] = useState<string[]>(["food-grade", "virgin"]);
@@ -443,13 +587,6 @@ export default function SellerPortalPage() {
   const [leadTimeDays, setLeadTimeDays] = useState("2");
   const [publishAvailability, setPublishAvailability] =
     useState<PublishAvailability>("available");
-  const [primaryHub, setPrimaryHub] = useState<string>("Okhla");
-  const [serviceableHubs, setServiceableHubs] = useState<string[]>([
-    "Okhla",
-    "Noida",
-    "Delhi",
-    "Faridabad",
-  ]);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedListing, setPublishedListing] = useState<SellerListing | null>(null);
@@ -459,6 +596,7 @@ export default function SellerPortalPage() {
 
   const loadWorkspaceData = useCallback(
     async (supplierIdOverride?: string, isManualRefresh = false) => {
+      if (!sellerId) return;
       const targetSupplier =
         supplierIdOverride !== undefined ? supplierIdOverride : supplierFilter;
       if (isManualRefresh) {
@@ -472,57 +610,166 @@ export default function SellerPortalPage() {
           : "/api/v1/marketplace/deals?role=seller";
 
         const [listingsRes, dealsRes] = await Promise.all([
-          apiFetch<SellerListingsResponse>("/api/v1/marketplace/seller/listings"),
-          apiFetch<DealsListResponse>(dealsQuery),
+          sellerFetch<SellerListingsResponse>("/api/v1/marketplace/seller/listings"),
+          sellerFetch<DealsListResponse>(dealsQuery),
         ]);
 
         setListings(listingsRes.listings);
         setDeals(dealsRes.deals);
         setSummary(dealsRes.summary ?? listingsRes.summary);
       } catch (err) {
-        setGlobalError(
+        const msg =
           err instanceof Error
             ? err.message
-            : "Unable to load Seller Hub data from FastAPI backend."
-        );
+            : "Unable to load Seller Hub data from FastAPI backend.";
+        setGlobalError(msg);
+        if (/unauthorized|expired/i.test(msg)) {
+          setAuthError(msg);
+        }
       } finally {
-        setInitialLoading(false);
+        setLoadedForSellerId(sellerId);
         setRefreshing(false);
       }
     },
-    [supplierFilter]
+    [sellerId, supplierFilter]
   );
 
+  // Public summary fetch ONLY when unauthenticated — NEVER fires /deals?role=seller without Bearer token!
   useEffect(() => {
+    if (sellerId) return;
     let cancelled = false;
-    Promise.all([
-      apiFetch<SellerListingsResponse>("/api/v1/marketplace/seller/listings"),
-      apiFetch<DealsListResponse>("/api/v1/marketplace/deals?role=seller"),
-    ])
-      .then(([listingsRes, dealsRes]) => {
+    apiFetch<MarketplaceSummary>("/api/v1/marketplace/summary")
+      .then((snap) => {
         if (cancelled) return;
-        setListings(listingsRes.listings);
-        setDeals(dealsRes.deals);
-        setSummary(dealsRes.summary ?? listingsRes.summary);
+        setPublicSummary(snap);
       })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setGlobalError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load Seller Hub data from FastAPI backend."
-        );
+      .catch(() => {
+        // Non-blocking: gate stays fully usable even if public telemetry summary is temporarily unreachable
       })
       .finally(() => {
         if (!cancelled) {
-          setInitialLoading(false);
+          setPublicSummaryLoaded(true);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sellerId]);
+
+  // Authenticated Seller workspace sync ONLY when signed in
+  useEffect(() => {
+    if (!sellerId) return;
+    let cancelled = false;
+    Promise.all([
+      sellerFetch<SellerListingsResponse>("/api/v1/marketplace/seller/listings"),
+      sellerFetch<DealsListResponse>("/api/v1/marketplace/deals?role=seller"),
+    ])
+      .then(([listingsRes, dealsRes]) => {
+        if (cancelled) return;
+        setListings(listingsRes.listings);
+        setDeals(dealsRes.deals);
+        setSummary(dealsRes.summary ?? listingsRes.summary);
+        setGlobalError(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Unable to load Seller Hub data from FastAPI backend.";
+        setGlobalError(msg);
+        if (/unauthorized|expired/i.test(msg)) {
+          setAuthError(msg);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadedForSellerId(sellerId);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sellerId]);
+
+  async function handleDemoSellerLogin() {
+    setAuthBusy("demo");
+    setAuthError(null);
+    setGlobalError(null);
+    try {
+      await loginSeller({ demo: true });
+      setSupplierFilter("");
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : "Unable to enter Verified Demo Factory."
+      );
+    } finally {
+      setAuthBusy(null);
+    }
+  }
+
+  async function handleSellerSignIn(e: FormEvent) {
+    e.preventDefault();
+    setAuthBusy("signin");
+    setAuthError(null);
+    setGlobalError(null);
+    try {
+      await loginSeller({ email: loginEmail, password: loginPassword });
+      setLoginPassword("");
+      setSupplierFilter("");
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Seller sign-in failed.");
+    } finally {
+      setAuthBusy(null);
+    }
+  }
+
+  async function handleSellerRegister(e: FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    const cleanedGstin = regGstin.trim().toUpperCase();
+    if (!GSTIN_PATTERN.test(cleanedGstin)) {
+      setAuthError(
+        "Enter a valid 15-character Indian GSTIN (format example: 07AABCO1234F1Z5)."
+      );
+      return;
+    }
+    if (regPassword.length < 8) {
+      setAuthError("Password must be at least 8 characters for PBKDF2 protection.");
+      return;
+    }
+
+    setAuthBusy("register");
+    setGlobalError(null);
+    try {
+      await registerSeller({
+        factory_name: regFactoryName,
+        gstin: cleanedGstin,
+        hub_city: regHubCity,
+        email: regEmail,
+        password: regPassword,
+      });
+      setRegPassword("");
+      setSupplierFilter("");
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Factory registration failed.");
+    } finally {
+      setAuthBusy(null);
+    }
+  }
+
+  function handleSignOutSeller() {
+    clearSellerSession();
+    setDeals([]);
+    setListings([]);
+    setSummary(null);
+    setLoadedForSellerId(null);
+    setSupplierFilter("");
+    setGlobalError(null);
+    setAuthError(null);
+  }
 
   async function handleSupplierFilterChange(nextSupplierId: string) {
     setSupplierFilter(nextSupplierId);
@@ -588,7 +835,7 @@ export default function SellerPortalPage() {
     });
 
     try {
-      const res = await apiFetch<QuoteSubmitResponse>(
+      const res = await sellerFetch<QuoteSubmitResponse>(
         `/api/v1/marketplace/deals/${encodeURIComponent(deal.deal_id)}/quote`,
         {
           method: "POST",
@@ -651,6 +898,7 @@ export default function SellerPortalPage() {
 
   async function handleSendSellerMessage(e: FormEvent, deal: MarketplaceDeal) {
     e.preventDefault();
+    if (deal.status === "cancelled" || deal.status === "delivered") return;
     const text = (replyDrafts[deal.deal_id] ?? "").trim();
     if (!text) return;
 
@@ -662,7 +910,7 @@ export default function SellerPortalPage() {
     });
 
     try {
-      const res = await apiFetch<MessageSendResponse>(
+      const res = await sellerFetch<MessageSendResponse>(
         `/api/v1/marketplace/deals/${encodeURIComponent(deal.deal_id)}/messages`,
         {
           method: "POST",
@@ -704,7 +952,7 @@ export default function SellerPortalPage() {
 
   async function handleFulfilAction(
     deal: MarketplaceDeal,
-    action: "dispatch_pickup" | "confirm_delivery"
+    action: "dispatch_pickup"
   ) {
     setBusyDeals((prev) => ({ ...prev, [deal.deal_id]: action }));
     setDealErrors((prev) => {
@@ -714,7 +962,7 @@ export default function SellerPortalPage() {
     });
 
     try {
-      const res = await apiFetch<FulfilActionResponse>(
+      const res = await sellerFetch<FulfilActionResponse>(
         `/api/v1/marketplace/deals/${encodeURIComponent(deal.deal_id)}/fulfil`,
         {
           method: "POST",
@@ -725,10 +973,7 @@ export default function SellerPortalPage() {
       mergeUpdatedDeal(res.deal);
       setDealSuccessNote((prev) => ({
         ...prev,
-        [deal.deal_id]:
-          action === "dispatch_pickup"
-            ? `Dock readiness confirmed. Gate Pass ${res.deal.gate_pass_code ?? deal.gate_pass_code ?? ""} queued for NCR fleet pickup.`
-            : `Delivery verified and Escrow ${res.deal.escrow_ref ?? deal.escrow_ref ?? ""} released. Observed fulfilment telemetry updated.`,
+        [deal.deal_id]: `Dock readiness confirmed. Gate Pass ${res.deal.gate_pass_code ?? deal.gate_pass_code ?? ""} queued for NCR fleet pickup.`,
       }));
       void loadWorkspaceData(supplierFilter, false);
     } catch (err) {
@@ -787,15 +1032,20 @@ export default function SellerPortalPage() {
   }
 
   function handlePrimaryHubChange(hub: string) {
-    setPrimaryHub(hub);
-    setServiceableHubs((prev) => (prev.includes(hub) ? prev : [hub, ...prev]));
+    if (!sellerId) return;
+    setPrimaryHubDraft({ sellerId, value: hub });
+    const nextHubs = serviceableHubs.includes(hub)
+      ? serviceableHubs
+      : [hub, ...serviceableHubs];
+    setServiceableHubsDraft({ sellerId, value: nextHubs });
   }
 
   function toggleServiceableHub(hub: string) {
-    if (hub === primaryHub) return;
-    setServiceableHubs((prev) =>
-      prev.includes(hub) ? prev.filter((h) => h !== hub) : [...prev, hub]
-    );
+    if (!sellerId || hub === primaryHub) return;
+    const nextHubs = serviceableHubs.includes(hub)
+      ? serviceableHubs.filter((h) => h !== hub)
+      : [...serviceableHubs, hub];
+    setServiceableHubsDraft({ sellerId, value: nextHubs });
   }
 
   async function handlePublishListing(e: FormEvent) {
@@ -832,18 +1082,17 @@ export default function SellerPortalPage() {
 
     setPublishing(true);
     try {
-      const user = getStoredUser();
       const hubsToSave = serviceableHubs.includes(primaryHub)
         ? serviceableHubs
         : [primaryHub, ...serviceableHubs];
 
-      const res = await apiFetch<ListingUpsertResponse>(
+      const res = await sellerFetch<ListingUpsertResponse>(
         "/api/v1/marketplace/seller/listings",
         {
           method: "POST",
           body: JSON.stringify({
             name: trimmedName,
-            owner_email: user?.email ?? null,
+            owner_email: seller?.email ?? null,
             product: productSlug,
             specs: selectedSpecs,
             moq: parsedMoq,
@@ -858,6 +1107,7 @@ export default function SellerPortalPage() {
         }
       );
 
+      recordLocalOwnedSku(res.listing.id);
       setPublishedListing(res.listing);
       setListings((prev) => {
         const without = prev.filter((item) => item.id !== res.listing.id);
@@ -881,7 +1131,7 @@ export default function SellerPortalPage() {
     setPatchingIds((prev) => ({ ...prev, [listingId]: true }));
 
     try {
-      const res = await apiFetch<AvailabilityPatchResponse>(
+      const res = await sellerFetch<AvailabilityPatchResponse>(
         `/api/v1/marketplace/seller/listings/${encodeURIComponent(listingId)}/availability`,
         {
           method: "PATCH",
@@ -988,6 +1238,541 @@ export default function SellerPortalPage() {
         transition: { duration: 0.22, ease: EASE_OUT },
       };
 
+  const regGstinValid = GSTIN_PATTERN.test(regGstin.trim().toUpperCase());
+
+  if (!seller) {
+    return (
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.36, ease: EASE_OUT }}
+        className="mx-auto max-w-6xl py-4"
+      >
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          {/* Left Column: Seller Hub Capabilities & Live Public Marketplace Summary */}
+          <div className="space-y-6 lg:col-span-6">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4945]">
+                <span className="h-2 w-2 rounded-full bg-[#E0441A]" aria-hidden="true" />
+                <span>Delhi NCR Verified Factory Gate</span>
+              </div>
+              <h1 className="font-display text-3xl font-bold leading-tight text-[#141413] text-balance sm:text-4xl">
+                Seller Factory Hub &amp; Quote Desk Access
+              </h1>
+              <p className="text-sm leading-relaxed text-[#4A4945]">
+                Authenticate your GSTIN-verified Delhi NCR manufacturing unit to publish live
+                industrial SKUs, quote masked buyer RFQs, and release Escrow-protected fleet
+                dispatches.
+              </p>
+            </div>
+
+            {/* Seller Hub Capabilities Ledger */}
+            <div className="mf-panel divide-y divide-[#CFCAC0] overflow-hidden">
+              {SELLER_GATE_CAPABILITIES.map((cap) => {
+                const Icon = cap.icon;
+                return (
+                  <div key={cap.title} className="flex items-start gap-3.5 px-4 py-3.5">
+                    <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] text-[#E0441A]">
+                      <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="font-display text-sm font-semibold text-[#141413]">
+                        {cap.title}
+                      </h2>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#4A4945]">
+                        {cap.detail}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Live Public Marketplace Telemetry (Zero PII) */}
+            <section
+              aria-label="Live public marketplace telemetry"
+              className="overflow-hidden rounded-[6px] border border-[#CFCAC0] bg-[#F5F3EE]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CFCAC0] bg-[#EBE8E1]/70 px-4 py-2.5">
+                <div className="inline-flex items-center gap-2 font-mono text-[11px] font-medium text-[#141413]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#166534]" aria-hidden="true" />
+                  <span>Live Delhi NCR Marketplace Counts</span>
+                </div>
+                <span className="font-mono text-[10px] text-[#74716B]">
+                  GET /api/v1/marketplace/summary · Zero PII
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 divide-x divide-y divide-[#CFCAC0] sm:grid-cols-4 sm:divide-y-0">
+                <div className="p-3.5">
+                  <div className="font-mono text-[10px] text-[#74716B]">Active NCR SKUs</div>
+                  <div className="mt-1 font-display text-2xl font-semibold text-[#141413] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "…"
+                      : (publicSummary?.total_listings ?? 0).toLocaleString("en-IN")}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[#166534] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "Syncing"
+                      : `${(publicSummary?.live_seller_listings ?? 0).toLocaleString("en-IN")} live`}
+                  </div>
+                </div>
+
+                <div className="p-3.5">
+                  <div className="font-mono text-[10px] text-[#74716B]">Open RFQs</div>
+                  <div className="mt-1 font-display text-2xl font-semibold text-[#E0441A] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "…"
+                      : (publicSummary?.awaiting_seller_quote ?? 0).toLocaleString("en-IN")}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[#4A4945] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "Syncing"
+                      : `${(publicSummary?.total_deals ?? 0).toLocaleString("en-IN")} total rooms`}
+                  </div>
+                </div>
+
+                <div className="p-3.5">
+                  <div className="font-mono text-[10px] text-[#74716B]">Escrow GMV</div>
+                  <div className="mt-1 font-display text-2xl font-semibold text-[#141413] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "…"
+                      : formatInr(publicSummary?.escrow_gmv_inr ?? 0)}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[#166534] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "Syncing"
+                      : `${(publicSummary?.escrow_protected_orders ?? 0).toLocaleString("en-IN")} protected`}
+                  </div>
+                </div>
+
+                <div className="p-3.5">
+                  <div className="font-mono text-[10px] text-[#74716B]">Leaks Blocked</div>
+                  <div className="mt-1 font-display text-2xl font-semibold text-[#141413] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "…"
+                      : (publicSummary?.leakage_attempts_blocked ?? 0).toLocaleString("en-IN")}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-[#4A4945] tabular-nums">
+                    {!publicSummaryLoaded
+                      ? "Syncing"
+                      : `${(publicSummary?.registered_seller_accounts ?? 1).toLocaleString("en-IN")} factories`}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Right Column: 1-Click Demo Factory + Sign In / Register Card */}
+          <div className="lg:col-span-6">
+            <div className="mf-panel overflow-hidden">
+              {/* Prominent 1-Click Verified Demo Factory Entry */}
+              <div className="space-y-3 border-b border-[#CFCAC0] bg-[#141413] p-6 text-[#F5F3EE]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 font-mono text-[11px] font-medium text-[#E0441A]">
+                    <KeyRound size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>1-Click Verified Demo Factory</span>
+                  </div>
+                  <span className="rounded-[3px] border border-white/15 bg-white/10 px-2 py-0.5 font-mono text-[10px] text-[#CFCAC0]">
+                    Instant Sandbox Token
+                  </span>
+                </div>
+
+                <p className="text-xs leading-relaxed text-[#CFCAC0]">
+                  Sign straight into the Okhla &amp; Noida consortium sandbox to quote incoming
+                  RFQs, test anti-leakage redaction, and publish live NCR stock.
+                </p>
+
+                <InspectorTooltip
+                  title="Enter as Verified Demo Factory"
+                  description="Authenticates immediately as the pre-verified Okhla & Noida Demo Consortium via POST /api/v1/marketplace/seller/login with a signed 12-hour HMAC-SHA256 Bearer token."
+                  meta="POST /api/v1/marketplace/seller/login · demo: true"
+                  className="flex w-full"
+                >
+                  <button
+                    type="button"
+                    disabled={authBusy !== null}
+                    onClick={() => void handleDemoSellerLogin()}
+                    className="mf-btn-accent inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5F3EE]/60 disabled:opacity-60"
+                  >
+                    {authBusy === "demo" ? (
+                      <>
+                        <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" />
+                        <span>Issuing Signed Factory Token…</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck size={15} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Enter as Verified Demo Factory (Okhla &amp; Noida Consortium)</span>
+                      </>
+                    )}
+                  </button>
+                </InspectorTooltip>
+
+                <div
+                  translate="no"
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-white/12 pt-2.5 font-mono text-[10.5px] text-[#A9A396]"
+                >
+                  <span>seller@ncr-demo.marketflow.in</span>
+                  <span>GSTIN 07AABCM2026F1Z5</span>
+                </div>
+              </div>
+
+              {/* Factory Sign In / Register Tabs & Forms */}
+              <div className="space-y-5 p-6">
+                <div
+                  role="tablist"
+                  aria-label="Seller authentication mode"
+                  className="relative grid grid-cols-2 rounded-[4px] border border-[#CFCAC0] bg-[#E2DED5] p-1 text-xs"
+                >
+                  {(
+                    [
+                      {
+                        id: "signin",
+                        label: "Seller Sign In",
+                        tipTitle: "Sign In with Factory Account",
+                        tipDesc:
+                          "Verify your registered NCR factory email and PBKDF2 password to mint a signed 12-hour Seller Bearer token.",
+                        tipMeta: "POST /api/v1/marketplace/seller/login",
+                      },
+                      {
+                        id: "register",
+                        label: "Register New NCR Factory",
+                        tipTitle: "Onboard New Delhi NCR Factory",
+                        tipDesc:
+                          "Register a new manufacturing unit with 15-character Indian GSTIN validation and NCR corridor hub assignment.",
+                        tipMeta: "POST /api/v1/marketplace/seller/register",
+                      },
+                    ] as const
+                  ).map((tab) => {
+                    const active = authTab === tab.id;
+                    return (
+                      <InspectorTooltip
+                        key={tab.id}
+                        title={tab.tipTitle}
+                        description={tab.tipDesc}
+                        meta={tab.tipMeta}
+                        className="flex w-full"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => {
+                            setAuthTab(tab.id);
+                            setAuthError(null);
+                          }}
+                          className={`relative w-full rounded-[3px] py-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/45 ${
+                            active ? "text-[#F5F3EE]" : "text-[#4A4945] hover:text-[#141413]"
+                          }`}
+                        >
+                          {active ? (
+                            <motion.span
+                              layoutId="seller-gate-mode-pill"
+                              transition={
+                                prefersReducedMotion
+                                  ? { duration: 0 }
+                                  : { type: "spring", stiffness: 420, damping: 32 }
+                              }
+                              className="absolute inset-0 rounded-[3px] bg-[#141413]"
+                            />
+                          ) : null}
+                          <span className="relative z-10">{tab.label}</span>
+                        </button>
+                      </InspectorTooltip>
+                    );
+                  })}
+                </div>
+
+                {authError ? (
+                  <div
+                    role="alert"
+                    aria-live="polite"
+                    className="flex items-start gap-2 rounded-[4px] border border-[#B91C1C]/30 bg-[#B91C1C]/10 p-3 text-xs font-medium text-[#B91C1C]"
+                  >
+                    <AlertCircle size={15} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{authError}</span>
+                  </div>
+                ) : null}
+
+                {authTab === "signin" ? (
+                  <form onSubmit={(e) => void handleSellerSignIn(e)} className="space-y-4 text-xs">
+                    <div>
+                      <label htmlFor="seller-login-email" className="font-medium text-[#4A4945]">
+                        Factory Work Email
+                      </label>
+                      <input
+                        id="seller-login-email"
+                        name="seller_email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        placeholder="ops@ncrfactory.in"
+                        className="mf-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="seller-login-password" className="font-medium text-[#4A4945]">
+                        Password
+                      </label>
+                      <div className="relative mt-1.5">
+                        <input
+                          id="seller-login-password"
+                          name="seller_password"
+                          type={showLoginPassword ? "text" : "password"}
+                          required
+                          autoComplete="current-password"
+                          value={loginPassword}
+                          onChange={(e) => setLoginPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="mf-input w-full py-2.5 pl-3.5 pr-10 text-sm"
+                        />
+                        <InspectorTooltip
+                          title={showLoginPassword ? "Hide Password" : "Show Password"}
+                          description="Toggle plain-text visibility for the seller password input."
+                          meta="Field Visibility"
+                          className="absolute right-2.5 top-1/2 inline-flex -translate-y-1/2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
+                            aria-label={showLoginPassword ? "Hide password" : "Show password"}
+                            className="rounded-[4px] p-1 text-[#74716B] transition-colors hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                          >
+                            {showLoginPassword ? (
+                              <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+                            ) : (
+                              <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+                            )}
+                          </button>
+                        </InspectorTooltip>
+                      </div>
+                    </div>
+
+                    <InspectorTooltip
+                      title="Sign In to Seller Hub"
+                      description="Validates PBKDF2 credentials against the registered factory ledger and issues a 12-hour HMAC-SHA256 Bearer token."
+                      meta="POST /api/v1/marketplace/seller/login"
+                      className="flex w-full"
+                    >
+                      <button
+                        type="submit"
+                        disabled={authBusy !== null}
+                        className="mf-btn-primary inline-flex w-full items-center justify-center gap-2 py-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50 disabled:opacity-60"
+                      >
+                        {authBusy === "signin" ? (
+                          <>
+                            <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" />
+                            <span>Verifying Factory Credentials…</span>
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={14} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Sign In to Seller Hub</span>
+                          </>
+                        )}
+                      </button>
+                    </InspectorTooltip>
+                  </form>
+                ) : (
+                  <form onSubmit={(e) => void handleSellerRegister(e)} className="space-y-4 text-xs">
+                    <div>
+                      <label htmlFor="seller-reg-factory" className="font-medium text-[#4A4945]">
+                        Factory / Manufacturing Unit Name
+                      </label>
+                      <input
+                        id="seller-reg-factory"
+                        name="factory_name"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        autoComplete="organization"
+                        value={regFactoryName}
+                        onChange={(e) => setRegFactoryName(e.target.value)}
+                        placeholder="e.g. Okhla Precision Polymers Pvt Ltd"
+                        className="mf-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <label htmlFor="seller-reg-gstin" className="font-medium text-[#4A4945]">
+                            15-Char Indian GSTIN
+                          </label>
+                          <span
+                            className={`font-mono text-[10.5px] tabular-nums ${
+                              regGstinValid ? "text-[#166534]" : "text-[#74716B]"
+                            }`}
+                          >
+                            {regGstin.length}/15
+                          </span>
+                        </div>
+                        <input
+                          id="seller-reg-gstin"
+                          name="gstin"
+                          type="text"
+                          required
+                          minLength={15}
+                          maxLength={15}
+                          autoComplete="off"
+                          value={regGstin}
+                          onChange={(e) =>
+                            setRegGstin(
+                              e.target.value
+                                .toUpperCase()
+                                .replace(/[^0-9A-Z]/g, "")
+                                .slice(0, 15)
+                            )
+                          }
+                          placeholder="07AABCO1234F1Z5"
+                          className="mf-input mt-1.5 w-full px-3.5 py-2.5 font-mono text-sm uppercase tracking-wide"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="seller-reg-hub" className="font-medium text-[#4A4945]">
+                          Primary Delhi NCR Hub
+                        </label>
+                        <select
+                          id="seller-reg-hub"
+                          name="hub_city"
+                          value={regHubCity}
+                          onChange={(e) => setRegHubCity(e.target.value)}
+                          className="mf-input mt-1.5 w-full px-3 py-2.5 text-sm"
+                        >
+                          {NCR_HUBS.map((hub) => (
+                            <option key={hub} value={hub}>
+                              {hub} ({mapCityToNcrZone(hub).zoneId})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="seller-reg-email" className="font-medium text-[#4A4945]">
+                        Factory Work Email
+                      </label>
+                      <input
+                        id="seller-reg-email"
+                        name="reg_email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                        placeholder="dispatch@yourfactory.in"
+                        className="mf-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="seller-reg-password" className="font-medium text-[#4A4945]">
+                        Password (min 8 characters)
+                      </label>
+                      <div className="relative mt-1.5">
+                        <input
+                          id="seller-reg-password"
+                          name="reg_password"
+                          type={showRegPassword ? "text" : "password"}
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          autoComplete="new-password"
+                          value={regPassword}
+                          onChange={(e) => setRegPassword(e.target.value)}
+                          placeholder="Minimum 8 characters"
+                          className="mf-input w-full py-2.5 pl-3.5 pr-10 text-sm"
+                        />
+                        <InspectorTooltip
+                          title={showRegPassword ? "Hide Password" : "Show Password"}
+                          description="Toggle plain-text visibility while setting your factory account password."
+                          meta="Field Visibility"
+                          className="absolute right-2.5 top-1/2 inline-flex -translate-y-1/2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setShowRegPassword((prev) => !prev)}
+                            aria-label={showRegPassword ? "Hide password" : "Show password"}
+                            className="rounded-[4px] p-1 text-[#74716B] transition-colors hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/40"
+                          >
+                            {showRegPassword ? (
+                              <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
+                            ) : (
+                              <Eye size={16} strokeWidth={1.75} aria-hidden="true" />
+                            )}
+                          </button>
+                        </InspectorTooltip>
+                      </div>
+                    </div>
+
+                    <InspectorTooltip
+                      title="Register New NCR Factory"
+                      description="Creates a PBKDF2-secured factory profile with GSTIN validation, persists to Supabase / local store, and unlocks Seller Hub immediately."
+                      meta="POST /api/v1/marketplace/seller/register"
+                      className="flex w-full"
+                    >
+                      <button
+                        type="submit"
+                        disabled={authBusy !== null}
+                        className="mf-btn-primary inline-flex w-full items-center justify-center gap-2 py-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50 disabled:opacity-60"
+                      >
+                        {authBusy === "register" ? (
+                          <>
+                            <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" />
+                            <span>Verifying GSTIN &amp; Creating Account…</span>
+                          </>
+                        ) : (
+                          <>
+                            <UserPlus size={14} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Register Factory &amp; Open Seller Hub</span>
+                          </>
+                        )}
+                      </button>
+                    </InspectorTooltip>
+                  </form>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#CFCAC0] pt-4 text-xs text-[#74716B]">
+                  <InspectorTooltip
+                    title="Open Unified 3-Role Access Portal"
+                    description="Switch between Buyer Account, Seller Factory Account, and Owner Admin access in one portal."
+                    meta="Route · /auth"
+                  >
+                    <Link
+                      href="/auth"
+                      className="font-medium text-[#4A4945] transition-colors hover:text-[#141413]"
+                    >
+                      Buyer &amp; Multi-Role Portal →
+                    </Link>
+                  </InspectorTooltip>
+
+                  <InspectorTooltip
+                    title="Switch to Buyer RFQ Matcher"
+                    description="Test Module 1 on the buyer side without signing in as a factory."
+                    meta="Route · /procurement"
+                  >
+                    <Link
+                      href="/procurement"
+                      className="font-semibold text-[#E0441A] transition-colors hover:text-[#C53611]"
+                    >
+                      Test Buyer Side →
+                    </Link>
+                  </InspectorTooltip>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* 1. Top Editorial Header */}
@@ -1013,8 +1798,8 @@ export default function SellerPortalPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <InspectorTooltip
             title="Refresh Live Seller State"
-            description="Re-sync active Delhi NCR listings, incoming buyer RFQs, escrow totals, and anti-leakage counters directly from the FastAPI backend."
-            meta="GET /api/v1/marketplace/deals?role=seller"
+            description="Re-sync active Delhi NCR listings, incoming buyer RFQs, escrow totals, and anti-leakage counters directly from the FastAPI backend using your Bearer token."
+            meta="GET /api/v1/marketplace/deals?role=seller · Bearer"
             preferredSide="bottom"
           >
             <button
@@ -1049,6 +1834,65 @@ export default function SellerPortalPage() {
           </InspectorTooltip>
         </div>
       </header>
+
+      {/* Verified Seller Identity Banner */}
+      <section
+        aria-label="Authenticated seller factory identity"
+        className={`flex flex-wrap items-center justify-between gap-4 rounded-[6px] border border-[#CFCAC0] border-l-[3px] bg-[#F5F3EE] px-4 py-3.5 ${
+          seller.is_demo_account ? "border-l-[#E0441A]" : "border-l-[#166534]"
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${
+                seller.is_demo_account
+                  ? "border-[#E0441A]/35 bg-[#E0441A]/10 text-[#C53611]"
+                  : "border-[#166534]/35 bg-[#166534]/10 text-[#166534]"
+              }`}
+            >
+              <BadgeCheck size={12} strokeWidth={1.75} aria-hidden="true" />
+              {seller.is_demo_account ? "DEMO CONSORTIUM" : "VERIFIED FACTORY"}
+            </span>
+            <span className="font-display text-sm font-semibold text-[#141413] sm:text-base">
+              {seller.factory_name}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#4A4945]">
+            <span
+              translate="no"
+              className="rounded-[3px] border border-[#CFCAC0] bg-[#EBE8E1] px-2 py-0.5 text-[#141413]"
+            >
+              GSTIN: {seller.gstin}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={12} strokeWidth={1.75} className="text-[#74716B]" aria-hidden="true" />
+              <span>
+                Hub: <strong className="font-semibold text-[#141413]">{seller.hub_city}</strong> (
+                {mapCityToNcrZone(seller.hub_city).zoneId})
+              </span>
+            </span>
+            <span className="text-[#74716B]">{seller.email}</span>
+          </div>
+        </div>
+
+        <InspectorTooltip
+          title="Sign Out Seller Session"
+          description="Clears your signed Seller Bearer token from sessionStorage and returns to the Seller Factory Authentication Gate."
+          meta="Clear Seller Token"
+          preferredSide="bottom"
+        >
+          <button
+            type="button"
+            onClick={handleSignOutSeller}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/35 bg-[#B91C1C]/8 px-3.5 py-1.5 text-xs font-medium text-[#B91C1C] transition-colors hover:border-[#B91C1C] hover:bg-[#B91C1C] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C]/45"
+          >
+            <LogOut size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Sign Out Seller</span>
+          </button>
+        </InspectorTooltip>
+      </section>
 
       {/* Global Error Banner */}
       {globalError ? (
@@ -1507,6 +2351,21 @@ export default function SellerPortalPage() {
                             >
                               {statusMeta.label}
                             </span>
+
+                            {deal.rfq_group_id ? (
+                              <span
+                                translate="no"
+                                className="inline-flex items-center gap-1 rounded-[4px] border border-[#141413]/25 bg-[#F5F3EE] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#141413]"
+                              >
+                                <Layers
+                                  size={11}
+                                  strokeWidth={1.75}
+                                  className="text-[#E0441A]"
+                                  aria-hidden="true"
+                                />
+                                Reverse Auction Group · {deal.rfq_group_id}
+                              </span>
+                            ) : null}
 
                             {deal.leakage_blocked_count > 0 ? (
                               <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#B45309]/40 bg-[#B45309]/12 px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#B45309] tabular-nums">
@@ -1998,7 +2857,21 @@ export default function SellerPortalPage() {
                                   </InspectorTooltip>
                                 ) : null}
 
-                                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                {deal.status === "pickup_dispatched" ? (
+                                  <div className="inline-flex w-full items-center justify-center gap-2 rounded-[5px] border border-[#B45309]/35 bg-[#B45309]/10 px-3.5 py-2.5 text-center text-xs font-semibold text-[#92400E]">
+                                    <Clock size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                                    <span>
+                                      In Transit · Awaiting Buyer Delivery Confirmation to Release
+                                      Escrow
+                                    </span>
+                                  </div>
+                                ) : null}
+
+                                <div
+                                  className={`grid grid-cols-1 gap-2.5 ${
+                                    deal.status === "delivered" ? "sm:grid-cols-2" : ""
+                                  }`}
+                                >
                                   <InspectorTooltip
                                     title="Open Corridor in 3D Dispatch"
                                     description="Saves this order into the live workflow handoff and launches Module 2's 3D Delhi NCR fleet simulator pinned to this factory corridor."
@@ -2015,40 +2888,12 @@ export default function SellerPortalPage() {
                                     </button>
                                   </InspectorTooltip>
 
-                                  {deal.status !== "delivered" ? (
-                                    <InspectorTooltip
-                                      title="Confirm Delivery & Release Escrow"
-                                      description="Marks the consignment delivered, releases Escrow funds to the factory, and increments observed fulfilment reliability in Module 1."
-                                      meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/fulfil · confirm_delivery`}
-                                      className="flex w-full"
-                                    >
-                                      <button
-                                        type="button"
-                                        disabled={busyAction !== undefined}
-                                        onClick={() =>
-                                          void handleFulfilAction(deal, "confirm_delivery")
-                                        }
-                                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[#166534] bg-[#166534] px-3.5 py-2.5 text-xs font-semibold text-[#F5F3EE] transition-colors hover:bg-[#14532D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534]/50 disabled:opacity-60"
-                                      >
-                                        {busyAction === "confirm_delivery" ? (
-                                          <>
-                                            <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" />
-                                            <span>Releasing Escrow…</span>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                                            <span>Confirm Delivery &amp; Release Escrow</span>
-                                          </>
-                                        )}
-                                      </button>
-                                    </InspectorTooltip>
-                                  ) : (
+                                  {deal.status === "delivered" ? (
                                     <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#166534]/35 bg-[#166534]/10 px-3.5 py-2.5 text-xs font-semibold text-[#166534]">
                                       <Check size={14} strokeWidth={2} aria-hidden="true" />
                                       <span>Escrow Released</span>
                                     </div>
-                                  )}
+                                  ) : null}
                                 </div>
                               </div>
                             </div>
@@ -2164,56 +3009,63 @@ export default function SellerPortalPage() {
                           </div>
 
                           {/* Inline Seller Reply Form */}
-                          <form
-                            onSubmit={(e) => void handleSendSellerMessage(e, deal)}
-                            className="space-y-2 border-t border-[#CFCAC0] pt-3"
-                          >
-                            <label
-                              htmlFor={`reply-${deal.deal_id}`}
-                              className="block text-[11.5px] font-medium text-[#4A4945]"
-                            >
-                              Reply as Masked Factory ({deal.supplier_masked_name})
-                            </label>
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                              <input
-                                id={`reply-${deal.deal_id}`}
-                                name={`seller_reply_${deal.deal_id}`}
-                                type="text"
-                                autoComplete="off"
-                                maxLength={800}
-                                value={replyDrafts[deal.deal_id] ?? ""}
-                                onChange={(e) =>
-                                  setReplyDrafts((prev) => ({
-                                    ...prev,
-                                    [deal.deal_id]: e.target.value,
-                                  }))
-                                }
-                                placeholder="Confirm packaging spec, pallet weight, or test a phone/email leak…"
-                                className="mf-input min-w-0 flex-1 px-3 py-2 text-xs"
-                              />
-                              <InspectorTooltip
-                                title="Send Protected Seller Reply"
-                                description="Posts your message to the masked deal thread after running the 6-pattern server-side contact-leakage filter."
-                                meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/messages · seller`}
-                              >
-                                <button
-                                  type="submit"
-                                  disabled={
-                                    busyAction !== undefined ||
-                                    !(replyDrafts[deal.deal_id] ?? "").trim()
-                                  }
-                                  className="mf-btn-primary inline-flex shrink-0 items-center justify-center gap-1.5 px-4 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50 disabled:opacity-50"
-                                >
-                                  {busyAction === "message" ? (
-                                    <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" />
-                                  ) : (
-                                    <Send size={13} strokeWidth={1.75} aria-hidden="true" />
-                                  )}
-                                  <span>Send Reply</span>
-                                </button>
-                              </InspectorTooltip>
+                          {deal.status === "cancelled" || deal.status === "delivered" ? (
+                            <div className="flex items-center gap-2 border-t border-[#CFCAC0] pt-3 text-xs text-[#74716B]">
+                              <Lock size={13} strokeWidth={1.75} aria-hidden="true" />
+                              <span>Deal room closed — messaging disabled.</span>
                             </div>
-                          </form>
+                          ) : (
+                            <form
+                              onSubmit={(e) => void handleSendSellerMessage(e, deal)}
+                              className="space-y-2 border-t border-[#CFCAC0] pt-3"
+                            >
+                              <label
+                                htmlFor={`reply-${deal.deal_id}`}
+                                className="block text-[11.5px] font-medium text-[#4A4945]"
+                              >
+                                Reply as Masked Factory ({deal.supplier_masked_name})
+                              </label>
+                              <div className="flex flex-col gap-2 sm:flex-row">
+                                <input
+                                  id={`reply-${deal.deal_id}`}
+                                  name={`seller_reply_${deal.deal_id}`}
+                                  type="text"
+                                  autoComplete="off"
+                                  maxLength={800}
+                                  value={replyDrafts[deal.deal_id] ?? ""}
+                                  onChange={(e) =>
+                                    setReplyDrafts((prev) => ({
+                                      ...prev,
+                                      [deal.deal_id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Confirm packaging spec, pallet weight, or test a phone/email leak…"
+                                  className="mf-input min-w-0 flex-1 px-3 py-2 text-xs"
+                                />
+                                <InspectorTooltip
+                                  title="Send Protected Seller Reply"
+                                  description="Posts your message to the masked deal thread after running the 6-pattern server-side contact-leakage filter."
+                                  meta={`POST /api/v1/marketplace/deals/${deal.deal_id}/messages · seller`}
+                                >
+                                  <button
+                                    type="submit"
+                                    disabled={
+                                      busyAction !== undefined ||
+                                      !(replyDrafts[deal.deal_id] ?? "").trim()
+                                    }
+                                    className="mf-btn-primary inline-flex shrink-0 items-center justify-center gap-1.5 px-4 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E0441A]/50 disabled:opacity-50"
+                                  >
+                                    {busyAction === "message" ? (
+                                      <Loader2 size={13} className="motion-safe:animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Send size={13} strokeWidth={1.75} aria-hidden="true" />
+                                    )}
+                                    <span>Send Reply</span>
+                                  </button>
+                                </InspectorTooltip>
+                              </div>
+                            </form>
+                          )}
                         </div>
                       </div>
                     </article>
@@ -2319,7 +3171,11 @@ export default function SellerPortalPage() {
                       minLength={2}
                       maxLength={120}
                       value={factoryName}
-                      onChange={(e) => setFactoryName(e.target.value)}
+                      onChange={(e) => {
+                        if (sellerId) {
+                          setFactoryNameDraft({ sellerId, value: e.target.value });
+                        }
+                      }}
                       placeholder="Okhla Precision Polymers Pvt Ltd…"
                       className="mf-input mt-1 w-full px-3 py-2 text-sm"
                     />
@@ -2750,6 +3606,10 @@ export default function SellerPortalPage() {
                       ) as AvailabilityStatus;
                       const availMeta = AVAILABILITY_META[availKey];
                       const isPatching = Boolean(patchingIds[item.id]);
+                      const canManage =
+                        seller.is_demo_account ||
+                        seller.owned_supplier_ids.includes(item.id) ||
+                        (item as { owned?: boolean }).owned === true;
 
                       return (
                         <div
@@ -2845,48 +3705,55 @@ export default function SellerPortalPage() {
                               </span>
                             </div>
 
-                            <div
-                              role="group"
-                              aria-label={`Stock availability for ${item.name}`}
-                              className="inline-flex flex-wrap items-center gap-1"
-                            >
-                              {isPatching ? (
-                                <Loader2
-                                  size={13}
-                                  className="mr-1 text-[#4A4945] motion-safe:animate-spin"
-                                  aria-hidden="true"
-                                />
-                              ) : null}
-                              {(
-                                ["available", "limited", "made_to_order", "unknown"] as const
-                              ).map((statusOption) => {
-                                const meta = AVAILABILITY_META[statusOption];
-                                const isCurrent = availKey === statusOption;
-                                return (
-                                  <InspectorTooltip
-                                    key={`${item.id}-${statusOption}`}
-                                    title={`Set ${item.id} → ${meta.label}`}
-                                    description={meta.tipDesc}
-                                    meta={`PATCH /api/v1/marketplace/seller/listings/${item.id}/availability`}
-                                  >
-                                    <button
-                                      type="button"
-                                      disabled={isPatching || isCurrent}
-                                      onClick={() =>
-                                        void handleAvailabilityChange(item.id, statusOption)
-                                      }
-                                      className={`rounded-[4px] border px-2 py-1 font-mono text-[10.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/45 disabled:cursor-default ${
-                                        isCurrent
-                                          ? meta.activePillClass
-                                          : "border-[#CFCAC0] bg-[#F5F3EE] text-[#4A4945] hover:border-[#141413] hover:text-[#141413] disabled:opacity-50"
-                                      }`}
+                            {canManage ? (
+                              <div
+                                role="group"
+                                aria-label={`Stock availability for ${item.name}`}
+                                className="inline-flex flex-wrap items-center gap-1"
+                              >
+                                {isPatching ? (
+                                  <Loader2
+                                    size={13}
+                                    className="mr-1 text-[#4A4945] motion-safe:animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                ) : null}
+                                {(
+                                  ["available", "limited", "made_to_order", "unknown"] as const
+                                ).map((statusOption) => {
+                                  const meta = AVAILABILITY_META[statusOption];
+                                  const isCurrent = availKey === statusOption;
+                                  return (
+                                    <InspectorTooltip
+                                      key={`${item.id}-${statusOption}`}
+                                      title={`Set ${item.id} → ${meta.label}`}
+                                      description={meta.tipDesc}
+                                      meta={`PATCH /api/v1/marketplace/seller/listings/${item.id}/availability`}
                                     >
-                                      {meta.shortLabel}
-                                    </button>
-                                  </InspectorTooltip>
-                                );
-                              })}
-                            </div>
+                                      <button
+                                        type="button"
+                                        disabled={isPatching || isCurrent}
+                                        onClick={() =>
+                                          void handleAvailabilityChange(item.id, statusOption)
+                                        }
+                                        className={`rounded-[4px] border px-2 py-1 font-mono text-[10.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/45 disabled:cursor-default ${
+                                          isCurrent
+                                            ? meta.activePillClass
+                                            : "border-[#CFCAC0] bg-[#F5F3EE] text-[#4A4945] hover:border-[#141413] hover:text-[#141413] disabled:opacity-50"
+                                        }`}
+                                      >
+                                        {meta.shortLabel}
+                                      </button>
+                                    </InspectorTooltip>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#CFCAC0] bg-[#EBE8E1] px-2.5 py-1 font-mono text-[10.5px] font-medium text-[#74716B]">
+                                <Lock size={11} strokeWidth={1.75} aria-hidden="true" />
+                                <span>Other Factory · View Only</span>
+                              </span>
+                            )}
                           </div>
 
                           {availKey === "unknown" ? (

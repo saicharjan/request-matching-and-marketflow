@@ -144,6 +144,10 @@ UNITS = {
     "sheet": ("sheet", 1.0),
     "sheets": ("sheet", 1.0),
     "शीट": ("sheet", 1.0),
+    "meter": ("meter", 1.0),
+    "meters": ("meter", 1.0),
+    "metre": ("meter", 1.0),
+    "metres": ("meter", 1.0),
 }
 
 _HINGLISH_MARKERS = {"chahiye", "chaahiye", "bhai", "mein", "me", "kitna", "kitni", "bhejo", "chahie", "nahi"}

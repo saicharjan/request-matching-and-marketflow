@@ -72,7 +72,15 @@ export function drive(
   let last = -1;
   const tick = () => {
     const { p, rect, vh } = pinProgress(section);
-    if (rect.bottom < -120 || rect.top > vh + 120) return;
+    if (rect.bottom < -120 || rect.top > vh + 120) {
+      // Emit exact 0 or 1 boundary once on fast scroll flicks past the section
+      const edge = rect.bottom < -120 ? 1 : 0;
+      if (last !== edge) {
+        last = edge;
+        render(edge, rect, vh);
+      }
+      return;
+    }
     if (Math.abs(p - last) < 0.00008) return;
     last = p;
     render(p, rect, vh);
